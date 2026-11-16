@@ -121,16 +121,14 @@ const READ_BY_HAND: Record<string, string> = {
 type Script = [label: string, acts: [tick: number, id: string][]];
 
 const SCRIPTS: Record<string, Script[]> = {
-  // the orders deploy goes out at 68, the rules update at 80 and the fault shows at 82
+  // the orders deploy goes out at 68, the rules update at 80 and the fault shows at 82; nothing can be done before 82
   'edge-rule': [
     ['left alone: healthy, then the fault until the city is lost', []],
-    ['filter off as early as allowed, before the rules update', [[68, 'filter_off']]],
-    ['filter off as the rules update lands', [[80, 'filter_off']]],
+    ['filter off as early as allowed, as the fault shows', [[82, 'filter_off']]],
     ['filter off 100 ticks into the fault', [[182, 'filter_off']]],
     ['filter off at 320', [[320, 'filter_off']]],
     ['filter off 900 ticks into the fault, past half way', [[982, 'filter_off']]],
-    ['rollback as early as allowed, before the rules update', [[68, 'rollback_rules']]],
-    ['rollback as the rules update lands', [[80, 'rollback_rules']]],
+    ['rollback as early as allowed, as the fault shows', [[82, 'rollback_rules']]],
     ['rollback at 320', [[320, 'rollback_rules']]],
     ['rollback 600 ticks into the fault', [[682, 'rollback_rules']]],
     ['filter off, then the rollback as well', [[90, 'filter_off'], [100, 'rollback_rules']]],
@@ -138,16 +136,16 @@ const SCRIPTS: Record<string, Script[]> = {
     ['block the sources in the fault', [[140, 'block_sources']]],
     ['block, then lift it, in the fault', [[140, 'block_sources'], [240, 'unblock_sources']]],
     ['lift a block that was never there', [[140, 'unblock_sources']]],
-    ['roll back orders as it deploys, before the rules', [[68, 'rollback_orders']]],
+    ['roll back orders as early as allowed', [[82, 'rollback_orders']]],
     ['roll back orders in the fault', [[140, 'rollback_orders']]],
     ['double the api in the fault', [[140, 'scale_api']]],
-    ['recovered, then restart the edge', [[80, 'filter_off'], [200, 'restart_edge']]],
-    ['recovered, then block the sources', [[80, 'filter_off'], [200, 'block_sources']]],
-    ['recovered, then roll back orders', [[80, 'filter_off'], [200, 'rollback_orders']]],
-    ['recovered, then double the api', [[80, 'filter_off'], [200, 'scale_api']]],
-    ['recovered, then lift a block that was never there', [[80, 'filter_off'], [200, 'unblock_sources']]],
-    ['rolled back, then block the sources', [[80, 'rollback_rules'], [400, 'block_sources']]],
-    ['rolled back, then restart the edge', [[80, 'rollback_rules'], [400, 'restart_edge']]],
+    ['recovered, then restart the edge', [[82, 'filter_off'], [200, 'restart_edge']]],
+    ['recovered, then block the sources', [[82, 'filter_off'], [200, 'block_sources']]],
+    ['recovered, then roll back orders', [[82, 'filter_off'], [200, 'rollback_orders']]],
+    ['recovered, then double the api', [[82, 'filter_off'], [200, 'scale_api']]],
+    ['recovered, then lift a block that was never there', [[82, 'filter_off'], [200, 'unblock_sources']]],
+    ['rolled back, then block the sources', [[82, 'rollback_rules'], [400, 'block_sources']]],
+    ['rolled back, then restart the edge', [[82, 'rollback_rules'], [400, 'restart_edge']]],
   ],
   tutorial: [
     ['left alone', []],
@@ -254,9 +252,9 @@ describe.each(Object.keys(SCRIPTS))('every line in %s is true when it can be sho
     const outcome = (label: string) => runs.find((r) => r.label === label)!.shown.find((s) => s.source.startsWith('outcome'))?.source;
     if (caseId === 'edge-rule') {
       expect(outcome('left alone: healthy, then the fault until the city is lost')).toBe('outcome_lost');
-      expect(outcome('filter off as early as allowed, before the rules update')).toBe('outcome_won');
+      expect(outcome('filter off as early as allowed, as the fault shows')).toBe('outcome_won');
       expect(outcome('filter off 100 ticks into the fault')).toBe('outcome_won');
-      expect(outcome('rollback as early as allowed, before the rules update')).toBe('outcome_won');
+      expect(outcome('rollback as early as allowed, as the fault shows')).toBe('outcome_won');
       expect(outcome('rollback 600 ticks into the fault')).toBe('outcome_won');
       expect(outcome('filter off 900 ticks into the fault, past half way')).toBe('outcome_won');
       expect(outcome('rolled back, then block the sources')).toBe('outcome_lost');

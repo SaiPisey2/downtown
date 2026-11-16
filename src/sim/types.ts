@@ -137,7 +137,7 @@ export interface Snapshot extends FlowState {
   changes: { tick: number; target: NodeId; label: string; byPlayer: boolean }[];
 }
 
-/** `too_early`: nothing has gone wrong yet (no deploy or fault has happened) */
+/** `too_early`: nothing has gone wrong yet (no fault has happened; a deploy alone does not count) */
 export type RejectReason = 'unknown' | 'too_early' | 'already_pending' | 'already_done' | 'not_running';
 
 export type PlayerInput = { tick: number } & (

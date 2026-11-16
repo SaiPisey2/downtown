@@ -123,7 +123,7 @@ describe('run', () => {
     expect(rep.act('rollback_rules')).toEqual({ ok: true });
   });
 
-  it('rejects acts as too_early until the first deploy or fault, and still records them', () => {
+  it('rejects acts as too_early until the first fault, and still records them', () => {
     const r = createRun(model());
     r.step(9);
     expect(r.act('rollback_rules')).toEqual({ ok: false, reason: 'too_early' });
@@ -142,6 +142,11 @@ describe('run', () => {
     expect(faultOnly.act('rollback_rules')).toEqual({ ok: false, reason: 'too_early' });
     faultOnly.step(1);
     expect(faultOnly.act('rollback_rules')).toEqual({ ok: true });
+    // a deploy with no fault after it does not
+    const deployOnly = createRun(model({ timeline: model().timeline.filter((e) => e.kind === 'deploy') }));
+    deployOnly.step(12);
+    expect(deployOnly.log.some((e) => e.type === 'deploy')).toBe(true);
+    expect(deployOnly.act('rollback_rules')).toEqual({ ok: false, reason: 'too_early' });
   });
 
   it('returns a new snapshot each tick and never mutates old ones', () => {

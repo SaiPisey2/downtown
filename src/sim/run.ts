@@ -39,7 +39,7 @@ export function createRun(model: CaseModel, seed: number = model.seed): Run {
   const done = new Set<string>();
   const pending: { actionId: string; landsAt: number }[] = [];
   let winStreak = 0;
-  /** a deploy or fault has happened: until then there is nothing to act on */
+  /** a fault has happened: until then there is nothing to act on (a deploy alone is not trouble) */
   let troubled = false;
 
   const baseParams = (): Record<NodeId, NodeParams> =>
@@ -101,7 +101,7 @@ export function createRun(model: CaseModel, seed: number = model.seed): Run {
       const label = ev.label ?? '';
       if (target !== undefined) {
         emit(t, { type: ev.kind === 'deploy' ? 'deploy' : 'fault', target, label });
-        troubled = true;
+        if (ev.kind !== 'deploy') troubled = true;
         if (ev.kind === 'deploy') changes.push({ tick: t, target, label, byPlayer: false });
       }
       if (ev.modifier) apply(ev.modifier);

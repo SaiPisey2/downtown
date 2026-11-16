@@ -153,9 +153,11 @@ describe('edge-rule case', () => {
     expect(run.snapshot.params.filter!.enabled).toBe(true);
     expect(run.log.some((e) => e.type === 'fault')).toBe(true);
     expect(run.snapshot.impact.errorRate).toBeGreaterThan(0.5);
-    // the same action once the deploy is out is taken
+    // the deploys alone open nothing: actions wait for the fault itself
     const after = createRun(c);
-    after.step(80);
+    after.step(81);
+    expect(after.act('filter_off')).toEqual({ ok: false, reason: 'too_early' });
+    after.step(1);
     expect(after.act('filter_off')).toEqual({ ok: true });
   });
 
@@ -303,11 +305,11 @@ describe('edge-rule case', () => {
     expect(bad).toEqual([]);
   });
 
-  it('fuzz: nothing is taken before the first deploy, and only then is an act refused as too early', () => {
+  it('fuzz: nothing is taken before the fault, and only then is an act refused as too early', () => {
     let early = 0;
     for (let seed = 1; seed <= 50; seed++) {
       const run = fuzz(c, seed, 400);
-      const trouble = run.log.find((e) => e.type === 'deploy' || e.type === 'fault')?.tick ?? Infinity;
+      const trouble = run.log.find((e) => e.type === 'fault')?.tick ?? Infinity;
       for (const e of run.log) {
         if (e.type === 'action') expect(e.tick, `seed ${seed}`).toBeGreaterThanOrEqual(trouble);
         if (e.type === 'action_rejected' && e.reason === 'too_early') {
