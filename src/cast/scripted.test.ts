@@ -153,6 +153,45 @@ describe('scripted cast', () => {
     }
   });
 
+  it('escalates once as customer impact passes half way, once more past 80 percent, and never after the run ends', async () => {
+    for (const k of [c, cases.tutorial!]) {
+      const run = createRun(k);
+      const boss = k.cast.find((m) => m.role === 'stakeholder')!;
+      const shares: number[] = [];
+      const cast = scriptedCast(k);
+      const state = { offered: 0 };
+      const lines: ChatLine[] = [];
+      while (run.snapshot.status === 'running') {
+        lines.push(...(await drive(cast, run, 1, state)));
+        shares[run.snapshot.tick] = run.snapshot.impact.failed / k.lose.maxFailedRequests;
+      }
+      const rising = lines.filter((l) => l.text === k.lines.impact_rising);
+      const critical = lines.filter((l) => l.text === k.lines.impact_critical);
+      expect(rising, k.id).toHaveLength(1);
+      expect(critical, k.id).toHaveLength(1);
+      expect(rising[0]!.from).toBe(boss.id);
+      expect(critical[0]!.from).toBe(boss.id);
+      // each on the first tick its threshold is passed
+      const first = (x: number) => shares.findIndex((v) => v >= x);
+      expect(rising[0]!.tick, k.id).toBe(first(0.5));
+      expect(critical[0]!.tick, k.id).toBe(first(0.8));
+      expect(critical[0]!.tick).toBeLessThan(run.snapshot.tick);
+      // the run is over: nothing more, however long time is offered
+      expect(await cast.onTick!(run.snapshot)).toEqual([]);
+    }
+  });
+
+  it('does not escalate when the fix lands early', async () => {
+    const run = createRun(c);
+    const cast = scriptedCast(c);
+    const state = { offered: 0 };
+    const lines = await drive(cast, run, 182, state);
+    run.act('filter_off');
+    lines.push(...(await drive(cast, run, c.maxTicks, state)));
+    expect(run.snapshot.status).toBe('won');
+    expect(lines.filter((l) => l.text === c.lines.impact_rising || l.text === c.lines.impact_critical)).toEqual([]);
+  });
+
   it('the tutorial stakeholder speaks too', async () => {
     const t = cases.tutorial!;
     const run = createRun(t);

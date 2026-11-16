@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRun, evalCond, findableClues, type GameEvent, type Snapshot } from '../sim';
-import { STAKEHOLDER_LINES, answerFor, cases, type CaseFile } from './index';
+import { IMPACT_CRITICAL, IMPACT_RISING, STAKEHOLDER_LINES, answerFor, cases, type CaseFile } from './index';
 
 /**
  * Every line the game can show, at every tick of a set of scripted runs, held
@@ -8,6 +8,7 @@ import { STAKEHOLDER_LINES, answerFor, cases, type CaseFile } from './index';
  * - a clue's `when` holds (a look or a hint could show its text now);
  * - a question is asked (its answer, `answerBefore` or `answer`, for this tick);
  * - an event in the log is said (timeline messages, consequences, outcomes, acknowledgements, the nudge);
+ * - customer impact is past an escalation threshold (the stakeholder's escalation for it);
  * - a building's log rule holds (each of its lines can be drawn).
  * The notebook only repeats a clue with the time it was found, so it is checked when found.
  */
@@ -32,6 +33,7 @@ const deployed = (x: Ctx, target?: string) => x.log.some((e) => e.type === 'depl
 const node = (x: Ctx, id: string) => x.snap.nodes[id]!;
 const below = (x: Ctx, id: string) => node(x, id).arrivals < x.healthy.nodes[id]!.arrivals;
 const errNow = (x: Ctx) => x.snap.impact.errorRate;
+const share = (x: Ctx) => x.snap.impact.failed / x.c.lose.maxFailedRequests;
 
 /** Machine-checked claims. A line that matches a rule must make that rule hold at the tick it is shown. */
 const RULES: Rule[] = [
@@ -45,6 +47,8 @@ const RULES: Rule[] = [
     const f = at('filter');
     return o !== undefined && f !== undefined && o < f && x.snap.changes.filter((ch) => !ch.byPlayer).length === 2;
   } },
+  { name: 'customer impact past half way', match: /past half way/i, holds: (x) => share(x) >= IMPACT_RISING },
+  { name: 'customer impact over 80 percent', match: /over 80 percent/i, holds: (x) => share(x) >= IMPACT_CRITICAL },
   { name: 'no orders deploy only before it', match: /no orders deploy/i, holds: (x) => !deployed(x, 'orders') },
   { name: 'out of CPU only while the edge is full', match: /out of CPU|CPU is pinned|spending their CPU/i, holds: (x) => node(x, 'edge').saturation > 0.95 },
   { name: 'normal CPU only while the edge has room', match: /CPU looks normal/i, holds: (x) => node(x, 'edge').saturation < 0.8 },
@@ -102,12 +106,16 @@ const READ_BY_HAND: Record<string, string> = {
   'I have not heard anything new in a while, and customers keep asking. Can you give me something to post?': 'makes no claim about the city',
   'Thanks, that is clear. I will post it as it is.': 'acknowledgement',
   'Oh good, that is easy to explain. Sending it out now.': 'acknowledgement',
+  'Customer impact is past half way and the complaints keep coming. Where are we?': 'rule "past half way"; complaints come only while requests fail, and the share grows only then',
+  'Customer impact is over 80 percent. Much more of this and there is no saving today. Please get it fixed.': 'rule "over 80 percent"; the run is lost at 100 percent',
   // tutorial
   'I have not touched the ledger today. I would leave it alone.': 'nothing in the case changes the ledger but the player\'s restart',
   'Restarting the ledger dropped the orders it was writing. Nothing improved.': 'the restart switches the ledger off: whatever it was writing fails, and nothing gets better',
   'Thanks. I will pass that on to the customers who wrote in.': 'acknowledgement',
   'Great, that is what they want to hear. Sending it now.': 'acknowledgement',
   'Customers are asking about their orders. What should I tell them?': 'makes no claim about the city',
+  'Customer impact is past half way. More customers are writing in about failed orders.': 'rule "past half way"; the share grows only while orders fail',
+  'Customer impact is over 80 percent. We cannot take much more of this.': 'rule "over 80 percent"; the run is lost at 100 percent',
 };
 
 type Script = [label: string, acts: [tick: number, id: string][]];
@@ -120,7 +128,7 @@ const SCRIPTS: Record<string, Script[]> = {
     ['filter off as the rules update lands', [[80, 'filter_off']]],
     ['filter off 100 ticks into the fault', [[182, 'filter_off']]],
     ['filter off at 320', [[320, 'filter_off']]],
-    ['filter off 900 ticks into the fault', [[982, 'filter_off']]],
+    ['filter off 900 ticks into the fault, past half way', [[982, 'filter_off']]],
     ['rollback as early as allowed, before the rules update', [[68, 'rollback_rules']]],
     ['rollback as the rules update lands', [[80, 'rollback_rules']]],
     ['rollback at 320', [[320, 'rollback_rules']]],
@@ -203,7 +211,12 @@ function play(c: CaseFile, acts: [number, string][]): { shown: Shown[]; checks: 
       if (e.type === 'fault' || e.type === 'deploy') faulted = true;
     }
     // the nudge and the acknowledgements can come at any tick once the trouble has begun
-    if (faulted && snap.status === 'running') for (const k of STAKEHOLDER_LINES.filter((k) => k !== 'outcome_won' && k !== 'outcome_lost')) say(k, c.lines[k]);
+    const anyTime = STAKEHOLDER_LINES.filter((k) => !['outcome_won', 'outcome_lost', 'impact_rising', 'impact_critical'].includes(k));
+    if (faulted && snap.status === 'running') for (const k of anyTime) say(k, c.lines[k]);
+    // an escalation is said on the first tick past its threshold; judged at every tick past it, while the run goes on
+    const sh = snap.impact.failed / c.lose.maxFailedRequests;
+    if (snap.status === 'running' && sh >= IMPACT_RISING) say('impact_rising', c.lines.impact_rising);
+    if (snap.status === 'running' && sh >= IMPACT_CRITICAL) say('impact_critical', c.lines.impact_critical);
     if (snap.status !== 'running') break;
     for (const [at, id] of acts) if (at === snap.tick) expect(run.act(id), `${id} at ${at}`).toEqual({ ok: true });
     run.step();
@@ -245,8 +258,13 @@ describe.each(Object.keys(SCRIPTS))('every line in %s is true when it can be sho
       expect(outcome('filter off 100 ticks into the fault')).toBe('outcome_won');
       expect(outcome('rollback as early as allowed, before the rules update')).toBe('outcome_won');
       expect(outcome('rollback 600 ticks into the fault')).toBe('outcome_won');
-      expect(outcome('filter off 900 ticks into the fault')).toBe('outcome_won');
+      expect(outcome('filter off 900 ticks into the fault, past half way')).toBe('outcome_won');
       expect(outcome('rolled back, then block the sources')).toBe('outcome_lost');
+      // the escalations are reached: both when left alone, the first on the way to a late fix
+      const said = (label: string) => new Set(runs.find((r) => r.label === label)!.shown.map((s) => s.source));
+      expect([...said('left alone: healthy, then the fault until the city is lost')]).toEqual(expect.arrayContaining(['impact_rising', 'impact_critical']));
+      expect([...said('filter off 900 ticks into the fault, past half way')]).toContain('impact_rising');
+      expect([...said('filter off 100 ticks into the fault')]).not.toContain('impact_rising');
       // the window between the two deploys is played through: both before-answers and the orders answer are judged there
       const between = runs[0]!.shown.filter((s) => s.tick >= 68 && s.tick < 80).map((s) => s.text);
       const devlead = c.cast.find((m) => m.id === 'devlead')!;

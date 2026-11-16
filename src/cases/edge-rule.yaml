@@ -364,6 +364,8 @@ lines:
   update_ack_spin: Oh good, that is easy to explain. Sending it out now.
   outcome_won: The site is back for customers. Thank you. I will let them know it is fixed.
   outcome_lost: Customers are still seeing errors, and I have to tell them we do not know when it will be fixed.
+  impact_rising: Customer impact is past half way and the complaints keep coming. Where are we?
+  impact_critical: Customer impact is over 80 percent. Much more of this and there is no saving today. Please get it fixed.
 
 debrief:
   happened: >-

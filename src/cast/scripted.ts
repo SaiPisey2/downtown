@@ -1,4 +1,4 @@
-import { answerFor } from '../cases';
+import { IMPACT_CRITICAL, IMPACT_RISING, answerFor } from '../cases';
 import type { CaseFile } from '../cases';
 import type { GameEvent, Snapshot } from '../sim';
 import type { Cast, CastContext, ChatLine } from './types';
@@ -25,7 +25,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /**
  * The cast as written in the case file: timeline messages, consequence lines
  * from the first teammate, a nudge from the stakeholder when a whole update
- * window passes in silence, and the stored answers to each question.
+ * window passes in silence, her escalations as customer impact first passes
+ * each threshold, and the stored answers to each question.
  */
 export function scriptedCast(c: CaseFile, opts: ScriptedOptions = {}): Cast {
   const delayMs = opts.delayMs ?? 0;
@@ -35,6 +36,8 @@ export function scriptedCast(c: CaseFile, opts: ScriptedOptions = {}): Cast {
   /** start of the update window now running; null until the first fault */
   let windowStart: number | null = null;
   let updatedInWindow = false;
+  /** escalations already sent, so each is said once */
+  const escalated = new Set<string>();
 
   const line = (tick: number, from: string | undefined, key: string | undefined): ChatLine[] => {
     const text = key === undefined ? undefined : c.lines[key];
@@ -66,14 +69,23 @@ export function scriptedCast(c: CaseFile, opts: ScriptedOptions = {}): Cast {
     },
 
     async onTick(snap: Snapshot) {
-      if (windowStart === null || snap.status !== 'running') return [];
+      if (snap.status !== 'running') return [];
+      const out: ChatLine[] = [];
+      // judged on this snapshot alone: the share only grows, so a line once true stays true
+      const share = snap.impact.failed / c.lose.maxFailedRequests;
+      for (const [key, at] of [['impact_rising', IMPACT_RISING], ['impact_critical', IMPACT_CRITICAL]] as const) {
+        if (share < at || escalated.has(key)) continue;
+        escalated.add(key);
+        out.push(...line(snap.tick, boss?.id, key));
+      }
+      if (windowStart === null) return out;
       let missed = false;
       while (snap.tick >= windowStart + W) {
         if (!updatedInWindow) missed = true;
         windowStart += W;
         updatedInWindow = false;
       }
-      return missed ? line(snap.tick, boss?.id, 'nudge') : [];
+      return missed ? [...out, ...line(snap.tick, boss?.id, 'nudge')] : out;
     },
 
     async *ask(castId: string, questionId: string | null, _freeText: string | null, ctx: CastContext) {
