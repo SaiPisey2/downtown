@@ -54,7 +54,8 @@ function boardHasFocus(el: EventTarget | null): boolean {
 
 /**
  * Orbit controls within fixed limits, pan kept over the board, easing to the
- * selected building and `H` (or goHome() in the store) for the home view. From the keyboard: arrows orbit
+ * selected building, back to the home view when the selection is cleared, and
+ * `H` (or goHome() in the store) for the home view. From the keyboard: arrows orbit
  * and tilt, Shift+arrows pan, `+`/`-` zoom, all driven per frame from the set
  * of held keys. Everything runs on refs inside
  * useFrame, so camera motion never re-renders React.
@@ -97,7 +98,12 @@ export function CameraRig({ layout, drift = false }: { layout: CaseFile['layout'
           return;
         }
         // every select() counts, so picking the selected building again re-centres on it
-        if (s.selectSeq === prev.selectSeq || !s.selected) return;
+        if (s.selectSeq === prev.selectSeq) return;
+        if (!s.selected) {
+          // the panel closed: back to the whole city
+          if (prev.selected) goal.current = { target: new Vector3(...home.target), position: new Vector3(...home.position) };
+          return;
+        }
         const n = layout[s.selected];
         if (n) goal.current = { target: new Vector3(...worldPos(n.pos)) };
       }),

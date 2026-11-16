@@ -120,6 +120,49 @@ test('the camera can be driven from the keyboard alone', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('closing a building panel eases the camera back to the home view; another building still flies there', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page, 'tutorial');
+  await expect
+    .poll(() => page.evaluate(() => window.__downtown!.canvasColors()).catch(() => 0))
+    .toBeGreaterThan(1);
+  const home = await settled(page);
+  const atHome = async () => {
+    const c = await cam(page);
+    return Math.max(dist(c.target, home.target), dist(c.position, home.position));
+  };
+  const gate = page.getByRole('button', { name: 'Gate', exact: true });
+  const panel = page.getByRole('complementary', { name: /gate building/i });
+
+  // Escape
+  await gate.click();
+  await expect.poll(async () => dist(await target(page), home.target)).toBeGreaterThan(3);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect.poll(atHome).toBeLessThan(0.05);
+
+  // the close button; picking another building on the way still flies to it
+  await gate.click();
+  await expect.poll(async () => dist(await target(page), home.target)).toBeGreaterThan(3);
+  // the ledger's label may sit under the open panel: pick it from the keyboard
+  await page.getByRole('button', { name: 'Ledger', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.__downtown!.state().selected)).toBe('ledger');
+  const ledger = page.getByRole('complementary', { name: /ledger building/i });
+  await expect.poll(async () => dist(await target(page), home.target)).toBeGreaterThan(3);
+  await ledger.getByRole('button', { name: 'Close Ledger' }).click();
+  await expect(ledger).toHaveCount(0);
+  await expect.poll(atHome).toBeLessThan(0.05);
+
+  // selecting nothing, under reduced motion: home at once
+  await page.evaluate(() => window.__downtown!.state().setReducedMotion(true));
+  await gate.click();
+  await expect.poll(async () => dist(await target(page), home.target)).toBeGreaterThan(3);
+  await page.evaluate(() => window.__downtown!.state().select(null));
+  await expect.poll(atHome, { timeout: 500 }).toBeLessThan(0.05);
+  expect(errors).toEqual([]);
+});
+
 test('the edge-rule board labels all nine buildings', async ({ page }) => {
   const errors = collectErrors(page);
   await start(page, 'edge-rule');
