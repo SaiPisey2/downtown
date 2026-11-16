@@ -1128,13 +1128,20 @@
 .toast-clue {
   border-left-color: var(--teal);
 }
-.toast-clue strong {
+.toast-head {
   display: block;
+  margin-bottom: 2px;
+}
+.toast-clue strong {
   color: var(--teal);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  margin-bottom: 2px;
+}
+.toast-more {
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 400;
 }
 .toast-hint {
   border-left-color: #9db4ff;

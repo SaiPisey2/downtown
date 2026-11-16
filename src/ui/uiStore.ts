@@ -7,6 +7,8 @@ export interface Toast {
   kind: ToastKind;
   title: string;
   text: string;
+  /** toasts of this kind it replaced in the last TOAST_RECENT_MS, shown as a small count */
+  more: number;
 }
 
 /** The newest unsolicited line from a character the player is not looking at. */
@@ -24,6 +26,7 @@ export interface UiState {
   confirm: { actionId: string; returnTo: HTMLElement | null } | null;
   /** plain-words refusal shown under an action, by action id */
   refusals: Record<string, string>;
+  /** the toast in the corner: at most one, a new one replaces it */
   toasts: Toast[];
   /** the left chat dock is expanded */
   chatOpen: boolean;
@@ -48,7 +51,13 @@ export interface UiState {
 
 let nextToast = 1;
 let nextPreview = 1;
-const MAX_TOASTS = 4;
+/** How long a toast stays up. */
+export const TOAST_MS = 5000;
+/** A toast replaced this recently is counted on the one that replaced it. */
+export const TOAST_RECENT_MS = 8000;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+/** toasts replaced while still showing, newest last */
+let replaced: { kind: ToastKind; at: number }[] = [];
 /** How long a refusal stays under its action. */
 const REFUSAL_MS = 6000;
 const refusalTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -61,7 +70,7 @@ const readIfShown = (s: Pick<UiState, 'chatOpen' | 'chatWith' | 'unread' | 'prev
   return { unread, preview: s.preview?.castId === s.chatWith ? null : s.preview };
 };
 
-export const useUi = create<UiState>()((set) => ({
+export const useUi = create<UiState>()((set, get) => ({
   overlay: null,
   confirm: null,
   refusals: {},
@@ -92,7 +101,14 @@ export const useUi = create<UiState>()((set) => ({
     refusalTimers.set(actionId, setTimeout(drop, REFUSAL_MS));
   },
   toast(kind, title, text) {
-    set((s) => ({ toasts: [...s.toasts, { id: nextToast++, kind, title, text }].slice(-MAX_TOASTS) }));
+    const now = Date.now();
+    for (const t of get().toasts) replaced.push({ kind: t.kind, at: now });
+    replaced = replaced.filter((r) => now - r.at < TOAST_RECENT_MS);
+    const more = replaced.filter((r) => r.kind === kind).length;
+    const id = nextToast++;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => get().dismiss(id), TOAST_MS);
+    set({ toasts: [{ id, kind, title, text, more }] });
   },
   dismiss(id) {
     set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
@@ -118,6 +134,9 @@ export const useUi = create<UiState>()((set) => ({
   reset() {
     for (const t of refusalTimers.values()) clearTimeout(t);
     refusalTimers.clear();
+    clearTimeout(toastTimer);
+    toastTimer = undefined;
+    replaced = [];
     set({ overlay: null, confirm: null, refusals: {}, toasts: [], chatOpen: false, chatWith: null, unread: {}, preview: null });
   },
 }));
