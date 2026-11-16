@@ -3,8 +3,8 @@ import type { Toast } from '../uiStore';
 
 function Item({ t }: { t: Toast }) {
   const dismiss = useUi((s) => s.dismiss);
-  // clues missed while this one replaced them are all in the notebook
-  const more = t.more > 0 ? `· ${t.more} more${t.kind === 'clue' ? ' in the notebook' : ''}` : '';
+  // clues this one replaced are all in the notebook; other kinds carry no count
+  const more = t.kind === 'clue' && t.more > 0 ? `· ${t.more} more in the notebook` : '';
   return (
     <div className={`toast toast-${t.kind}`} role="status">
       <div className="toast-text">
@@ -17,7 +17,6 @@ function Item({ t }: { t: Toast }) {
           t.title && <strong>{t.title} </strong>
         )}
         {t.text}
-        {t.kind !== 'clue' && more && <span className="toast-more"> {more}</span>}
       </div>
       <button type="button" className="btn-icon btn-small" aria-label="Dismiss" onClick={() => dismiss(t.id)}>
         <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
@@ -29,9 +28,10 @@ function Item({ t }: { t: Toast }) {
 }
 
 /**
- * One short note at a time in the corner: a clue found, a hint, what an action
- * did. A new note replaces the one showing (the store times each out), and
- * says how many it replaced in the last few seconds.
+ * One short note at a time in the corner: a clue found, a hint, a notice. A new
+ * note replaces the one showing, except that a hint keeps its time and the rest
+ * wait behind it (the store times each out). A clue says how many clues it
+ * replaced; used hints are also kept in the notebook.
  */
 export function Toasts() {
   const toasts = useUi((s) => s.toasts);

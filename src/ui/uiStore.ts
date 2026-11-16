@@ -7,7 +7,7 @@ export interface Toast {
   kind: ToastKind;
   title: string;
   text: string;
-  /** toasts of this kind it replaced in the last TOAST_RECENT_MS, shown as a small count */
+  /** on a clue: the clue toasts it replaced, each with the count it carried; 0 on any other kind */
   more: number;
 }
 
@@ -53,11 +53,9 @@ let nextToast = 1;
 let nextPreview = 1;
 /** How long a toast stays up. */
 export const TOAST_MS = 5000;
-/** A toast replaced this recently is counted on the one that replaced it. */
-export const TOAST_RECENT_MS = 8000;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-/** toasts replaced while still showing, newest last */
-let replaced: { kind: ToastKind; at: number }[] = [];
+/** toasts waiting behind a hint, which nothing but another hint replaces while it shows; oldest first */
+let waiting: Omit<Toast, 'id' | 'more'>[] = [];
 /** How long a refusal stays under its action. */
 const REFUSAL_MS = 6000;
 const refusalTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -101,17 +99,33 @@ export const useUi = create<UiState>()((set, get) => ({
     refusalTimers.set(actionId, setTimeout(drop, REFUSAL_MS));
   },
   toast(kind, title, text) {
-    const now = Date.now();
-    for (const t of get().toasts) replaced.push({ kind: t.kind, at: now });
-    replaced = replaced.filter((r) => now - r.at < TOAST_RECENT_MS);
-    const more = replaced.filter((r) => r.kind === kind).length;
+    const cur = get().toasts[0];
+    // a hint was paid for: it keeps its time, and what comes meanwhile waits
+    if (cur?.kind === 'hint' && kind !== 'hint') {
+      waiting.push({ kind, title, text });
+      return;
+    }
+    const more = kind === 'clue' && cur?.kind === 'clue' ? 1 + cur.more : 0;
     const id = nextToast++;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => get().dismiss(id), TOAST_MS);
     set({ toasts: [{ id, kind, title, text, more }] });
   },
   dismiss(id) {
-    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+    const cur = get().toasts[0];
+    if (cur?.id !== id) return;
+    clearTimeout(toastTimer);
+    toastTimer = undefined;
+    set({ toasts: [] });
+    // the newest waiting toast shows next; a clue counts the waiting clues it stands in for
+    const next = waiting.pop();
+    const behind = waiting;
+    waiting = [];
+    if (!next) return;
+    const nid = nextToast++;
+    const more = next.kind === 'clue' ? behind.filter((t) => t.kind === 'clue').length : 0;
+    toastTimer = setTimeout(() => get().dismiss(nid), TOAST_MS);
+    set({ toasts: [{ ...next, id: nid, more }] });
   },
   openChat(open) {
     set((s) => ({ chatOpen: open, ...readIfShown({ ...s, chatOpen: open }) }));
@@ -136,7 +150,7 @@ export const useUi = create<UiState>()((set, get) => ({
     refusalTimers.clear();
     clearTimeout(toastTimer);
     toastTimer = undefined;
-    replaced = [];
+    waiting = [];
     set({ overlay: null, confirm: null, refusals: {}, toasts: [], chatOpen: false, chatWith: null, unread: {}, preview: null });
   },
 }));
