@@ -51,8 +51,8 @@ export function Title() {
         <p className="title-line">The city is your production system.</p>
         <p className="title-text">
           Every building is a service and every car is a request. Something is about to go wrong. Look inside the
-          buildings, ask your team what they see, fix it, and keep your boss told as you go. Two to six minutes, no
-          signup, and based on a real outage.
+          buildings, ask your team what they see, fix it, and keep your boss told as you go. Most cases take two to
+          six minutes. No signup, and based on a real outage.
         </p>
         {notice && (
           <div className="notice" role="alert">

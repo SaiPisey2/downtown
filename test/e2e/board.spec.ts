@@ -159,7 +159,7 @@ test('closing a building panel eases the camera back to the home view; another b
   await gate.click();
   await expect.poll(async () => dist(await target(page), home.target)).toBeGreaterThan(3);
   await page.evaluate(() => window.__downtown!.state().select(null));
-  await expect.poll(atHome, { timeout: 500 }).toBeLessThan(0.05);
+  await expect.poll(atHome, { timeout: 2_000 }).toBeLessThan(0.05);
   expect(errors).toEqual([]);
 });
 

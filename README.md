@@ -1,6 +1,6 @@
 # Downtown — the city is your production system
 
-Downtown is a browser game about being on call. A production system is drawn as a small city at night: visitors come in through the gate as streams of light, buildings are services, roads are the calls between them. Something breaks and the city starts to go dark. You look at graphs and logs, ask your teammates, keep your boss told, and pick the fix. Trouble starts within the first half minute, and a case takes two to six minutes. There is no account and no server; the whole game runs in your browser.
+Downtown is a browser game about being on call. A production system is drawn as a small city at night: visitors come in through the gate as streams of light, buildings are services, roads are the calls between them. Something breaks and the city starts to go dark. You look at graphs and logs, ask your teammates, keep your boss told, and pick the fix. Trouble starts within the first half minute, and most cases take two to six minutes. There is no account and no server; the whole game runs in your browser.
 
 ![A case from start to fix: the edge turns red, clues are found, the filter is switched off and traffic comes back](assets/demo.gif)
 
@@ -58,7 +58,7 @@ A case is one YAML file. In brief:
 - `timeline`: what happens and when — deploys, faults, messages from the boss.
 - `actions`: what the player can do on each building, how long it takes and what it changes.
 - `clues`: each fact the player can find, where it is found (a graph, a log, the change log or a question) and when it becomes true.
-- `cast`: teammates with their questions and answers, and the stakeholder, whose fixed lines (the nudge, the acknowledgements, the outcome and the two escalations, `impact_rising` and `impact_critical`) the loader checks for.
+- `cast`: teammates with their questions and answers (a question can answer differently while its clue is not yet true: `answerBefore`, with `answersBefore` for more than one earlier state), and the stakeholder, whose fixed lines (the nudge, the acknowledgements, the outcome and the two escalations, `impact_rising` and `impact_critical`) the loader checks for.
 - `updates`, `win`, `lose`, `scoring` and `debrief`: what the boss can be told, how the run ends and how it is scored and explained.
 
 The rule that keeps a case fair: every fact a character can reveal is a listed clue, and a question that tells a fact names the clue it reveals. The loader checks that clues and questions point at each other and refuses a case where they do not. `src/cases/tutorial.yaml` is the small example to start from.

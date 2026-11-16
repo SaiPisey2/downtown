@@ -133,7 +133,7 @@ describe('edge-rule case', () => {
     expect(score.total).toBeLessThan(30);
   });
 
-  it('every scripted run, won or lost, is over within six real minutes (the "2 to 6 minutes" on the title and briefing)', () => {
+  it('the scripted runs, won or lost, are over within six real minutes ("most cases take 2 to 6 minutes")', () => {
     const runs = [
       BOT_A_SCRIPT,
       BOT_B_SCRIPT,
@@ -146,6 +146,9 @@ describe('edge-rule case', () => {
     expect(runs[1]).toBeGreaterThanOrEqual(2);
     // and the trouble starts within the first half minute
     expect(FAULT / c.ticksPerSecond).toBeLessThanOrEqual(30);
+    // why the copy says "most": a block left on after the fix keeps the city failing far longer
+    const blocked = playScript(c, [{ at: 140, do: 'act', arg: 'block_sources' }, { at: FAULT + 100, do: 'act', arg: 'filter_off' }]);
+    expect(blocked.run.snapshot.tick / c.ticksPerSecond / 60).toBeGreaterThan(6);
   });
 
   it('an action before anything is wrong is refused, and the run goes on to the fault', () => {

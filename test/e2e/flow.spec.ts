@@ -46,7 +46,7 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
   // the title, with the city behind it
   await expect(page.getByRole('heading', { level: 1, name: 'Downtown' })).toBeFocused();
   await expect(page.getByText('The city is your production system.')).toBeVisible();
-  await expect(page.getByText(/two to six minutes, no\s+signup/i)).toBeVisible();
+  await expect(page.getByText(/most cases take two to\s+six minutes\. No signup/i)).toBeVisible();
   await expect(page.getByTestId('board')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
