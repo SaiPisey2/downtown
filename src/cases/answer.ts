@@ -2,8 +2,9 @@ import { evalCond, type Snapshot } from '../sim';
 import type { CaseFile } from './schema';
 
 /**
- * The text a cast member says to a question right now: `answerBefore` while the
- * clue the question reveals is not yet true, otherwise `answer`.
+ * The text a cast member says to a question right now: `answer` once the clue
+ * the question reveals is true; before that, the first of `answersBefore` whose
+ * `when` holds, else `answerBefore`. The one place that picks an answer.
  */
 export function answerFor(c: CaseFile, castId: string, questionId: string, snap: Snapshot): string {
   const member = c.cast.find((m) => m.id === castId);
@@ -12,5 +13,6 @@ export function answerFor(c: CaseFile, castId: string, questionId: string, snap:
   if (!q) throw new Error(`cast "${castId}" has no question "${questionId}"`);
   if (q.answerBefore === undefined) return q.answer;
   const clue = c.clues.find((x) => x.id === q.reveals);
-  return clue?.when && !evalCond(clue.when, snap) ? q.answerBefore : q.answer;
+  if (!clue?.when || evalCond(clue.when, snap)) return q.answer;
+  return q.answersBefore?.find((a) => evalCond(a.when, snap))?.text ?? q.answerBefore;
 }

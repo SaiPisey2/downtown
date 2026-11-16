@@ -30,6 +30,8 @@ export interface CaseFile extends CaseModel {
       reveals?: string;
       /** shown instead of `answer` while the revealed clue's `when` does not hold */
       answerBefore?: string;
+      /** while the revealed clue's `when` does not hold, the first of these whose `when` holds is said instead of `answerBefore` */
+      answersBefore?: { when: Cond; text: string }[];
     }[];
   }[];
   /** scripted lines by key (timeline messages, consequences, the stakeholder's STAKEHOLDER_LINES, and `busy_<id>` per teammate) */
@@ -198,7 +200,14 @@ export const caseSchema = o({
       persona: str,
       knows: z.array(str),
       questions: z.array(
-        o({ id: z.string().min(1), label: str, answer: str, reveals: str.optional(), answerBefore: str.optional() }),
+        o({
+          id: z.string().min(1),
+          label: str,
+          answer: str,
+          reveals: str.optional(),
+          answerBefore: str.optional(),
+          answersBefore: z.array(o({ when: cond, text: z.string().min(1) })).optional(),
+        }),
       ),
     }),
   ),

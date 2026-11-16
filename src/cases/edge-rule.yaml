@@ -327,8 +327,12 @@ cast:
     questions:
       - id: shipped
         label: Did anything ship today?
-        answer: Two things this afternoon. My team put out a small orders deploy, and just after it the filter team pushed a rules update. Those go to every edge machine at the same moment.
-        answerBefore: No rules update for the filter has gone out today.
+        answer: Two things this afternoon. My team put out a small orders deploy, and just after it the filter team pushed a rules update. Rules updates go to every edge machine at the same moment.
+        answerBefore: Nothing has gone out today.
+        # between the two deploys: only his own team's change is out
+        answersBefore:
+          - when: { metric: orders.flag:build, op: "==", value: "7.3.1" }
+            text: Just a small orders deploy from my team, wording fixes.
         reveals: rules_today
       - id: orders
         label: What was in the orders deploy?

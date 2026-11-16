@@ -6,7 +6,7 @@ import { IMPACT_CRITICAL, IMPACT_RISING, STAKEHOLDER_LINES, answerFor, cases, ty
  * Every line the game can show, at every tick of a set of scripted runs, held
  * against what the city is doing at that tick. A line is shown when:
  * - a clue's `when` holds (a look or a hint could show its text now);
- * - a question is asked (its answer, `answerBefore` or `answer`, for this tick);
+ * - a question is asked (its answer for this tick, as answerFor picks it from `answer`, `answersBefore` and `answerBefore`);
  * - an event in the log is said (timeline messages, consequences, outcomes, acknowledgements, the nudge);
  * - customer impact is past an escalation threshold (the stakeholder's escalation for it);
  * - a building's log rule holds (each of its lines can be drawn).
@@ -40,7 +40,8 @@ const RULES: Rule[] = [
   { name: 'trouble words need recent errors', match: /\bdown\b|\berrors\b|timing out|still failing/i, holds: (x) => x.recentErr.some((e) => e >= 0.01) },
   { name: '"most people" needs most requests failing', match: /most people/i, holds: (x) => errNow(x) > 0.5 },
   { name: 'nothing shipped only before any deploy', match: /nothing has shipped/i, holds: (x) => !deployed(x) },
-  { name: 'no rules update only before it', match: /no rules update/i, holds: (x) => !deployed(x, 'filter') },
+  { name: 'nothing gone out only before any deploy', match: /nothing has gone out/i, holds: (x) => !deployed(x) },
+  { name: 'only the orders deploy so far', match: /just a small orders deploy/i, holds: (x) => deployed(x, 'orders') && !deployed(x, 'filter') },
   { name: 'two changes, orders first', match: /two changes went out|two things this afternoon/i, holds: (x) => {
     const at = (t: string) => x.log.find((e) => e.type === 'deploy' && e.target === t)?.tick;
     const o = at('orders');
@@ -266,7 +267,11 @@ describe.each(Object.keys(SCRIPTS))('every line in %s is true when it can be sho
       // the window between the two deploys is played through: both before-answers and the orders answer are judged there
       const between = runs[0]!.shown.filter((s) => s.tick >= 68 && s.tick < 80).map((s) => s.text);
       const devlead = c.cast.find((m) => m.id === 'devlead')!;
-      expect(between).toContain(devlead.questions.find((q) => q.id === 'shipped')!.answerBefore);
+      const shipped = devlead.questions.find((q) => q.id === 'shipped')!;
+      expect(between).toContain(shipped.answersBefore![0]!.text);
+      expect(between).not.toContain(shipped.answerBefore);
+      // and the first state, before any deploy
+      expect(runs[0]!.shown.filter((s) => s.tick < 68).map((s) => s.text)).toContain(shipped.answerBefore);
       expect(between).toContain(devlead.questions.find((q) => q.id === 'orders')!.answer);
     } else {
       expect(outcome('left alone')).toBe('outcome_lost');

@@ -289,6 +289,30 @@ describe('answers that depend on time', () => {
       delete d.clues[0].when;
     }, 'question "changed"', 'answerBefore');
   });
+  const withEarlier = (d: Doc) => {
+    withBefore(d);
+    d.cast[0].questions[0].answersBefore = [{ when: { metric: 'city.tick', op: '>=', value: 5 }, text: 'Something small went out.' }];
+  };
+  it('answersBefore: while the clue is not true, the first entry whose when holds is said, else answerBefore', () => {
+    const c = parseCase(mutate(withEarlier), PATH);
+    const run = createRun(c);
+    run.step(4);
+    expect(answerFor(c, 'priya', 'changed', run.snapshot)).toBe('Nothing has shipped yet.');
+    run.step(1);
+    expect(answerFor(c, 'priya', 'changed', run.snapshot)).toBe('Something small went out.');
+    run.step(20);
+    expect(answerFor(c, 'priya', 'changed', run.snapshot)).toBe(c.cast[0]!.questions[0]!.answer);
+  });
+  it('rejects answersBefore without answerBefore, or with a condition on an unknown node', () => {
+    expectFail((d) => {
+      withEarlier(d);
+      delete d.cast[0].questions[0].answerBefore;
+    }, 'question "changed"', 'answersBefore needs answerBefore');
+    expectFail((d) => {
+      withEarlier(d);
+      d.cast[0].questions[0].answersBefore[0].when = { metric: 'nowhere.arrivals', op: '>', value: 1 };
+    }, 'question "changed" answersBefore[0] when', 'unknown node "nowhere"');
+  });
   it('answerFor picks the before text until the revealed clue is eligible', () => {
     const c = parseCase(mutate(withBefore), PATH);
     const run = createRun(c);

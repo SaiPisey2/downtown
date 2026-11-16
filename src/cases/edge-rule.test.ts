@@ -258,10 +258,17 @@ describe('edge-rule case', () => {
 
   it('the shipped answer follows the rules deploy from its own tick, and stays true after a rollback', () => {
     const run = createRun(c);
-    run.step(79);
-    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toBe(c.cast.find((m) => m.id === 'devlead')!.questions.find((q) => q.id === 'shipped')!.answerBefore);
+    // three true states: nothing yet, then only the orders deploy, then both
+    run.step(67);
+    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toBe('Nothing has gone out today.');
     run.step(1);
-    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toMatch(/rules update/);
+    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toBe('Just a small orders deploy from my team, wording fixes.');
+    run.step(11);
+    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toBe('Just a small orders deploy from my team, wording fixes.');
+    run.step(1);
+    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toBe(
+      'Two things this afternoon. My team put out a small orders deploy, and just after it the filter team pushed a rules update. Rules updates go to every edge machine at the same moment.',
+    );
     expect(run.observe('ask:devlead:shipped').map((x) => x.id)).toEqual(['rules_today']);
     const rolled = createRun(c);
     rolled.step(90);

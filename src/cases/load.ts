@@ -134,6 +134,11 @@ function check(c: CaseFile): string[] {
   for (const [node, rules] of Object.entries(c.signals.logs)) {
     rules.forEach((r, i) => conds.push({ where: `signals.logs.${node}[${i}] when`, cond: r.when }));
   }
+  for (const m of c.cast) {
+    for (const q of m.questions) {
+      q.answersBefore?.forEach((a, i) => conds.push({ where: `cast "${m.id}" question "${q.id}" answersBefore[${i}] when`, cond: a.when }));
+    }
+  }
   for (const { where, cond } of conds) {
     const metrics: string[] = [];
     condMetrics(cond, metrics);
@@ -160,6 +165,9 @@ function check(c: CaseFile): string[] {
       }
       if (q.answerBefore !== undefined && !c.clues.some((x) => x.id === q.reveals && x.when !== undefined)) {
         issues.push(`cast "${m.id}" question "${q.id}": answerBefore is never shown (it needs a revealed clue with a "when")`);
+      }
+      if (q.answersBefore !== undefined && q.answerBefore === undefined) {
+        issues.push(`cast "${m.id}" question "${q.id}": answersBefore needs answerBefore, said when none of them holds`);
       }
     }
   }
