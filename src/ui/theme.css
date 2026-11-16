@@ -251,10 +251,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hud-case .eyebrow {
-  font-size: 10px;
-  line-height: 1.2;
-}
 .hud-mark {
   width: 26px;
   height: 26px;
@@ -304,7 +300,7 @@
   background: var(--teal);
   transition: width 300ms ease-out;
 }
-.impact-rising .meter-fill {
+.impact-high .meter-fill {
   background: var(--amber);
 }
 .impact-critical .meter-fill {
@@ -316,8 +312,8 @@
   min-width: 3ch;
   text-align: right;
 }
-.impact-rising .impact-num,
-.impact-rising .impact-word {
+.impact-high .impact-num,
+.impact-high .impact-word {
   color: var(--amber);
 }
 .impact-critical .impact-num,
@@ -343,6 +339,11 @@
 }
 .btn-hud {
   padding: 6px 9px;
+  font-size: 13px;
+}
+/* nothing in the banner is smaller than 13 px */
+.btn-hud .cost,
+.btn-hud .count {
   font-size: 13px;
 }
 .btn-hud[aria-pressed='true'] {
@@ -424,6 +425,7 @@
   pointer-events: none;
 }
 .hud-pending .chip {
+  font-size: 13px;
   background: rgba(40, 30, 10, 0.86);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }

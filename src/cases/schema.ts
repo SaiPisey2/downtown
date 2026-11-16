@@ -42,19 +42,23 @@ export interface CaseFile extends CaseModel {
 /**
  * Lines every case with a stakeholder must have: the nudge for a missed update,
  * the two acknowledgements, the outcome, and the two escalations sent as
- * customer impact first passes IMPACT_RISING and IMPACT_CRITICAL.
+ * customer impact first passes IMPACT_HIGH and IMPACT_CRITICAL.
  */
 export const STAKEHOLDER_LINES = [
   'nudge', 'update_ack_honest', 'update_ack_spin', 'outcome_won', 'outcome_lost', 'impact_rising', 'impact_critical',
 ] as const;
 
-/** Share of `lose.maxFailedRequests` at which customer impact reads as rising, then critical. */
-export const IMPACT_RISING = 0.5;
+/**
+ * Share of `lose.maxFailedRequests` at which customer impact reads as high, then
+ * critical. The share only grows, so the levels name how much has failed so far,
+ * never a trend: they stay true after the city recovers.
+ */
+export const IMPACT_HIGH = 0.5;
 export const IMPACT_CRITICAL = 0.8;
 
 /** How customer impact reads for a share of the failed requests a city can take (0..1). */
-export function impactLevel(share: number): 'ok' | 'rising' | 'critical' {
-  return share >= IMPACT_CRITICAL ? 'critical' : share >= IMPACT_RISING ? 'rising' : 'ok';
+export function impactLevel(share: number): 'ok' | 'high' | 'critical' {
+  return share >= IMPACT_CRITICAL ? 'critical' : share >= IMPACT_HIGH ? 'high' : 'ok';
 }
 
 const o = z.strictObject;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRun, evalCond, findableClues, type GameEvent, type Snapshot } from '../sim';
-import { IMPACT_CRITICAL, IMPACT_RISING, STAKEHOLDER_LINES, answerFor, cases, type CaseFile } from './index';
+import { IMPACT_CRITICAL, IMPACT_HIGH, STAKEHOLDER_LINES, answerFor, cases, type CaseFile } from './index';
 
 /**
  * Every line the game can show, at every tick of a set of scripted runs, held
@@ -48,7 +48,7 @@ const RULES: Rule[] = [
     const f = at('filter');
     return o !== undefined && f !== undefined && o < f && x.snap.changes.filter((ch) => !ch.byPlayer).length === 2;
   } },
-  { name: 'customer impact past half way', match: /past half way/i, holds: (x) => share(x) >= IMPACT_RISING },
+  { name: 'customer impact past half way', match: /past half way/i, holds: (x) => share(x) >= IMPACT_HIGH },
   { name: 'customer impact over 80 percent', match: /over 80 percent/i, holds: (x) => share(x) >= IMPACT_CRITICAL },
   { name: 'no orders deploy only before it', match: /no orders deploy/i, holds: (x) => !deployed(x, 'orders') },
   { name: 'out of CPU only while the edge is full', match: /out of CPU|CPU is pinned|spending their CPU/i, holds: (x) => node(x, 'edge').saturation > 0.95 },
@@ -214,7 +214,7 @@ function play(c: CaseFile, acts: [number, string][]): { shown: Shown[]; checks: 
     if (faulted && snap.status === 'running') for (const k of anyTime) say(k, c.lines[k]);
     // an escalation is said on the first tick past its threshold; judged at every tick past it, while the run goes on
     const sh = snap.impact.failed / c.lose.maxFailedRequests;
-    if (snap.status === 'running' && sh >= IMPACT_RISING) say('impact_rising', c.lines.impact_rising);
+    if (snap.status === 'running' && sh >= IMPACT_HIGH) say('impact_rising', c.lines.impact_rising);
     if (snap.status === 'running' && sh >= IMPACT_CRITICAL) say('impact_critical', c.lines.impact_critical);
     if (snap.status !== 'running') break;
     for (const [at, id] of acts) if (at === snap.tick) expect(run.act(id), `${id} at ${at}`).toEqual({ ok: true });

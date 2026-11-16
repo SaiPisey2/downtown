@@ -11,8 +11,9 @@ const pct = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 
 /**
  * Customer impact as a share of the failed requests the city can take. Past
- * half way it reads "rising", past 80 percent "critical": a word and a shape
- * as well as a colour, in the space the plain label takes.
+ * half way it reads "high", past 80 percent "critical": a word and a shape as
+ * well as a colour, in the space the plain label takes. The share never falls,
+ * so the words name a level, not a trend, and stay true after a recovery.
  */
 function Impact({ failed, limit }: { failed: number; limit: number }) {
   const share = Math.min(1, Math.max(0, failed / limit));
@@ -75,7 +76,6 @@ export function Hud() {
       <div className="hud-case">
         <span className="hud-mark" aria-hidden="true" />
         <div>
-          <p className="eyebrow">Downtown</p>
           <h1>{c.title}</h1>
         </div>
       </div>

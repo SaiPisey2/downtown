@@ -1,4 +1,4 @@
-import { IMPACT_CRITICAL, IMPACT_RISING, answerFor } from '../cases';
+import { IMPACT_CRITICAL, IMPACT_HIGH, answerFor } from '../cases';
 import type { CaseFile } from '../cases';
 import type { GameEvent, Snapshot } from '../sim';
 import type { Cast, CastContext, ChatLine } from './types';
@@ -73,7 +73,7 @@ export function scriptedCast(c: CaseFile, opts: ScriptedOptions = {}): Cast {
       const out: ChatLine[] = [];
       // judged on this snapshot alone: the share only grows, so a line once true stays true
       const share = snap.impact.failed / c.lose.maxFailedRequests;
-      for (const [key, at] of [['impact_rising', IMPACT_RISING], ['impact_critical', IMPACT_CRITICAL]] as const) {
+      for (const [key, at] of [['impact_rising', IMPACT_HIGH], ['impact_critical', IMPACT_CRITICAL]] as const) {
         if (share < at || escalated.has(key)) continue;
         escalated.add(key);
         out.push(...line(snap.tick, boss?.id, key));

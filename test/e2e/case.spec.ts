@@ -151,10 +151,18 @@ test('at 1280 px the HUD shows the whole case title with an action on its way', 
     expect(box, String(name)).not.toBeNull();
     expect(box!.x + box!.width, String(name)).toBeLessThanOrEqual(1280);
   }
+  // no text in the banner, the pending chip included, is smaller than 13 px
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('header.hud *')]
+      .filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== ''))
+      .map((el) => ({ text: el.textContent!.trim().slice(0, 30), px: parseFloat(getComputedStyle(el).fontSize) }))
+      .filter((x) => x.px < 13),
+  );
+  expect(small).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('customer impact says when it is rising and when it is critical, and the boss says so too', async ({ page }) => {
+test('customer impact says when it is high and when it is critical, and the boss says so too', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   await startFromTitle(page);
@@ -162,12 +170,12 @@ test('customer impact says when it is rising and when it is critical, and the bo
   const meter = hud.getByRole('meter', { name: 'Customer impact' });
   await jumpTo(page, 300);
   await expect(hud.getByText('customer impact')).toBeVisible();
-  await expect(hud.getByText(/rising|critical/)).toHaveCount(0);
+  await expect(hud.getByText(/impact high|critical/)).toHaveCount(0);
 
   // left alone, impact passes half way about 620 ticks into the fault, and 80 percent about 1,000 ticks in
   await jumpTo(page, 800);
-  await expect(hud.getByText('impact rising', { exact: true })).toBeVisible();
-  await expect(meter).toHaveAttribute('aria-valuetext', /, rising$/);
+  await expect(hud.getByText('impact high', { exact: true })).toBeVisible();
+  await expect(meter).toHaveAttribute('aria-valuetext', /, high$/);
   await expect(hud.locator('.impact-state svg')).toHaveCount(1);
   await jumpTo(page, 1180);
   await expect(hud.getByText('impact critical', { exact: true })).toBeVisible();
@@ -180,6 +188,19 @@ test('customer impact says when it is rising and when it is critical, and the bo
   const thread = chat.getByRole('log', { name: /ruth/i });
   await expect(thread.getByText('Customer impact is past half way', { exact: false })).toHaveCount(1);
   await expect(thread.getByText('Customer impact is over 80 percent', { exact: false })).toHaveCount(1);
+
+  // after a late win the share stays high, and the label stays true: it names the level, not a trend
+  await page.evaluate(() => {
+    const s = window.__downtown!.state();
+    s.start('edge-rule');
+    window.__downtown!.state().setPaused(true, 'user');
+  });
+  await jumpTo(page, 800);
+  await page.evaluate(() => window.__downtown!.state().act('filter_off'));
+  await jumpTo(page, 1150);
+  await expect.poll(() => status(page)).toBe('won');
+  await expect(hud.getByText('impact high', { exact: true })).toBeVisible();
+  await expect(meter).toHaveAttribute('aria-valuetext', /, high$/);
   expect(errors).toEqual([]);
 });
 
