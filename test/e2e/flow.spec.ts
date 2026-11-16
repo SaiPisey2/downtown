@@ -109,8 +109,8 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
   // the fast fix: its penalty is its own line, and the parts visibly add up to the total
   await expect(page.getByText('Fast fix left a risk open')).toBeVisible();
   const parts = await page.getByRole('meter').evaluateAll((els) => els.reduce((a, el) => a + Number(el.getAttribute('aria-valuenow')), 0));
-  expect(parts - 8).toBe(total);
-  await expect(page.locator('.part-sum')).toHaveText(new RegExp(`^${parts} from the parts − 8\\s*= ${total}$`));
+  expect(parts - 10).toBe(total);
+  await expect(page.locator('.part-sum')).toHaveText(new RegExp(`^${parts} from the parts − 10\\s*= ${total}$`));
   await expect(page.getByText(/every number in this case are made\s+up/)).toBeVisible();
   // live characters are off: no reviewer
   await expect(page.getByText(/Reviewer’s comments/)).toHaveCount(0);
