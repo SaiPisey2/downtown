@@ -1,6 +1,6 @@
 # Downtown — the city is your production system
 
-Downtown is a browser game about being on call. A production system is drawn as a small city at night: visitors come in through the gate as streams of light, buildings are services, roads are the calls between them. Something breaks and the city starts to go dark. You look at graphs and logs, ask your teammates, keep your boss told, and pick the fix. A case takes five to ten minutes. There is no account and no server; the whole game runs in your browser.
+Downtown is a browser game about being on call. A production system is drawn as a small city at night: visitors come in through the gate as streams of light, buildings are services, roads are the calls between them. Something breaks and the city starts to go dark. You look at graphs and logs, ask your teammates, keep your boss told, and pick the fix. Trouble starts within the first half minute, and a case takes two to six minutes. There is no account and no server; the whole game runs in your browser.
 
 ![A case from start to fix: the edge turns red, clues are found, the filter is switched off and traffic comes back](assets/demo.gif)
 

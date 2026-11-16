@@ -129,6 +129,21 @@ describe('edge-rule case', () => {
     expect(score.total).toBeLessThan(30);
   });
 
+  it('every scripted run, won or lost, is over within six real minutes (the "2 to 6 minutes" on the title and briefing)', () => {
+    const runs = [
+      BOT_A_SCRIPT,
+      BOT_B_SCRIPT,
+      byTick([...KEY_CLUES, { at: FAULT + 600, do: 'act', arg: 'rollback_rules' }, ...honestUpdates(1700)]),
+      byTick([...KEY_CLUES, { at: FAULT + 900, do: 'act', arg: 'filter_off' }, ...honestUpdates(1700)]),
+      [],
+    ].map((s) => playScript(c, s).run.snapshot.tick / c.ticksPerSecond / 60);
+    expect(Math.max(...runs)).toBeLessThanOrEqual(6);
+    // the clean fix, the one the case is built around, takes a couple of minutes
+    expect(runs[1]).toBeGreaterThanOrEqual(2);
+    // and the trouble starts within the first half minute
+    expect(FAULT / c.ticksPerSecond).toBeLessThanOrEqual(30);
+  });
+
   it('an action before anything is wrong is refused, and the run goes on to the fault', () => {
     const run = createRun(c);
     run.step(10);
