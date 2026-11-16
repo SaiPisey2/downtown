@@ -253,6 +253,30 @@ test('the change log left open across the deploy finds the deploy clue, with one
   expect(errors).toEqual([]);
 });
 
+test('clues found together show one note at a time, counting the rest, and all of them reach the notebook', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page, 'edge-rule');
+  await jumpTo(page, 140);
+  await page.evaluate(() => {
+    const s = window.__downtown!.state();
+    s.observe('graph:edge.saturation');
+    s.observe('changes');
+    s.observe('graph:orders.errorRate');
+  });
+  const toasts = page.locator('.toasts .toast');
+  await expect(toasts).toHaveCount(1);
+  await expect(toasts).toHaveAttribute('role', 'status');
+  await expect(toasts).toContainText('Clue found');
+  await expect(toasts).toContainText('2 more in the notebook');
+  await expect(toasts).toContainText('The orders service is not failing');
+  await press(page, /notebook/i);
+  const notebook = page.getByRole('complementary', { name: /notebook/i });
+  for (const text of ['out of CPU', 'Rules update 412', 'orders service is not failing']) await expect(notebook).toContainText(text);
+  // it goes by itself after about five seconds
+  await expect(toasts).toHaveCount(0, { timeout: 7_000 });
+  expect(errors).toEqual([]);
+});
+
 test('coming back to the play screen starts with a clean interface', async ({ page }) => {
   const errors = collectErrors(page);
   await start(page, 'tutorial');
