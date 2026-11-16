@@ -157,7 +157,9 @@ test('pause, hints and the away notice', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: /^Hint:.*Priya put out/ })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'No more hints' })).toBeVisible();
+  // the notice waits until the paid-for hint has had its time
+  await expect(page.getByRole('status').filter({ hasText: /^Hint:.*Priya put out/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'No more hints' })).toBeVisible({ timeout: 7_000 });
 
   await page.evaluate(() => window.__downtown!.state().setPaused(true, 'hidden'));
   const away = page.getByRole('dialog', { name: 'Paused while you were away' });
@@ -274,6 +276,28 @@ test('clues found together show one note at a time, counting the rest, and all o
   for (const text of ['out of CPU', 'Rules update 412', 'orders service is not failing']) await expect(notebook).toContainText(text);
   // it goes by itself after about five seconds
   await expect(toasts).toHaveCount(0, { timeout: 7_000 });
+  expect(errors).toEqual([]);
+});
+
+test('a hint is not pushed aside by a clue found right after it, and stays in the notebook', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page, 'edge-rule');
+  await jumpTo(page, 140);
+  await page.getByRole('banner').getByRole('button', { name: /hint/i }).click();
+  const hintText = await page.evaluate(() => window.__downtown!.state().lastHint!.text!);
+  const toasts = page.locator('.toasts .toast');
+  await expect(toasts).toContainText(hintText);
+  // a clue found at once waits behind the hint
+  await page.evaluate(() => window.__downtown!.state().observe('changes'));
+  await page.waitForTimeout(500);
+  await expect(toasts).toHaveCount(1);
+  await expect(toasts).toContainText(hintText);
+  await expect(toasts).toContainText('Clue found', { timeout: 7_000 });
+  // the hint is listed in the notebook, under its own heading
+  await press(page, /notebook/i);
+  const notebook = page.getByRole('complementary', { name: /notebook/i });
+  await expect(notebook.getByRole('heading', { name: 'Hints' })).toBeVisible();
+  await expect(notebook.getByRole('list', { name: 'Hints' })).toContainText(hintText);
   expect(errors).toEqual([]);
 });
 

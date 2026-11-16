@@ -747,6 +747,17 @@
   background: rgba(150, 178, 230, 0.06);
   border-left: 3px solid var(--teal);
 }
+.note-hint {
+  border-left-color: #9db4ff;
+}
+.notes-head {
+  margin: 18px 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #b9c9ff;
+}
 .note time {
   display: block;
   font: 600 12px var(--mono);
