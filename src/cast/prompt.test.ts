@@ -79,7 +79,8 @@ describe('castPrompt', () => {
   });
 
   it('gives only known clues that are true right now', async () => {
-    const early = await played(c, 100);
+    // after the orders deploy, before the rules update at tick 80
+    const early = await played(c, 70);
     const late = await played(c, 300);
     const rules = clue(c, 'rules_today');
     expect(JSON.stringify(castPrompt(c, 'devlead', early.ctx('devlead')))).not.toContain(rules);

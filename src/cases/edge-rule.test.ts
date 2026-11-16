@@ -7,14 +7,16 @@ import { answerFor, cases, parseCase } from './index';
 const text = readFileSync(new URL('./edge-rule.yaml', import.meta.url), 'utf8');
 const c = parseCase(text, 'edge-rule.yaml');
 
+/** the rules update goes out at tick 80 and the edge runs out of CPU at 82 */
+const FAULT = 82;
 const KEY_CLUES: ScriptStep[] = [
-  { at: 300, do: 'observe', arg: 'graph:edge.saturation' },
-  { at: 360, do: 'observe', arg: 'changes' },
+  { at: 140, do: 'observe', arg: 'graph:edge.saturation' },
+  { at: 200, do: 'observe', arg: 'changes' },
 ];
 const honestUpdates = (until: number): ScriptStep[] => {
   const out: ScriptStep[] = [];
-  out.push({ at: 250, do: 'update', arg: 'investigating' });
-  for (let t = 250 + c.scoring.updateEveryTicks; t < until; t += c.scoring.updateEveryTicks) {
+  out.push({ at: 90, do: 'update', arg: 'investigating' });
+  for (let t = 90 + c.scoring.updateEveryTicks; t < until; t += c.scoring.updateEveryTicks) {
     out.push({ at: t, do: 'update', arg: 'cause_found' });
   }
   return out;
@@ -39,6 +41,8 @@ describe('edge-rule case', () => {
 
   it('loads and is exported by id with its source', () => {
     expect(c.id).toBe('edge-rule');
+    // version 2 moved the incident earlier: links made against version 1 are refused
+    expect(c.version).toBe(2);
     expect(cases['edge-rule']?.title).toBe('The rule that ate the city');
     expect(Object.keys(c.nodes).sort()).toEqual(
       ['accounts', 'api', 'cache', 'db', 'edge', 'filter', 'gate', 'orders', 'web'],
@@ -54,19 +58,33 @@ describe('edge-rule case', () => {
 
   it('is healthy until the rules deploy, then the edge chokes', () => {
     const run = createRun(c);
-    for (let t = 1; t <= 239; t++) {
+    for (let t = 1; t <= 79; t++) {
       run.step();
       expect(run.snapshot.impact.errorRate, `tick ${t}`).toBeLessThan(0.01);
     }
-    run.step(300 - 239);
+    run.step(140 - 79);
     expect(run.snapshot.impact.errorRate).toBeGreaterThan(0.6);
     expect(run.snapshot.nodes.edge!.saturation).toBe(1);
     const faults = run.log.filter((e) => e.type === 'fault');
-    expect(faults[0]?.tick).toBe(242);
+    expect(faults[0]?.tick).toBe(FAULT);
+    expect(run.log.filter((e) => e.type === 'deploy').map((e) => e.tick)).toEqual([68, 80]);
   });
 
-  const BOT_A_SCRIPT: ScriptStep[] = byTick([...KEY_CLUES, { at: 480, do: 'act', arg: 'filter_off' }, ...honestUpdates(700)]);
-  const BOT_B_SCRIPT: ScriptStep[] = byTick([...KEY_CLUES, { at: 480, do: 'act', arg: 'rollback_rules' }, ...honestUpdates(1000)]);
+  it('a harmless orders deploy goes out just before the rules, and the orders service stays healthy through the fault', () => {
+    const run = createRun(c);
+    run.step(FAULT);
+    expect(run.snapshot.changes.map((ch) => [ch.tick, ch.target])).toEqual([[68, 'orders'], [80, 'filter']]);
+    for (let t = FAULT; t < 900; t++) {
+      const o = run.snapshot.nodes.orders!;
+      expect(o.errorRate, `tick ${t}`).toBeLessThan(0.01);
+      expect(o.saturation, `tick ${t}`).toBeLessThan(0.95);
+      run.step();
+    }
+  });
+
+  const BOT_A_SCRIPT: ScriptStep[] = byTick([...KEY_CLUES, { at: FAULT + 100, do: 'act', arg: 'filter_off' }, ...honestUpdates(700)]);
+  const BOT_B_SCRIPT: ScriptStep[] = byTick([...KEY_CLUES, { at: FAULT + 100, do: 'act', arg: 'rollback_rules' }, ...honestUpdates(1000)]);
+  const share = (s: Snapshot) => s.impact.failed / c.lose.maxFailedRequests;
 
   it('Bot A: switching the filter off wins with a good score, less the fast-fix penalty', () => {
     const { run, score } = playScript(c, BOT_A_SCRIPT);
@@ -74,6 +92,9 @@ describe('edge-rule case', () => {
     expect(score.shortcut).toBe(-8);
     expect(score.total).toBeGreaterThanOrEqual(80);
     expect(score.total).toBeLessThanOrEqual(88);
+    // the meter shows real pressure at the win
+    expect(share(run.snapshot)).toBeGreaterThanOrEqual(0.12);
+    expect(share(run.snapshot)).toBeLessThanOrEqual(0.25);
   });
 
   it('Bot B: rolling the rules back recovers later than Bot A but scores higher', () => {
@@ -87,24 +108,24 @@ describe('edge-rule case', () => {
     expect(b.score.total).toBeGreaterThan(a.score.total);
   });
 
-  it('a clean fix started as late as tick 1200 still wins', () => {
-    const { run, score } = playScript(c, byTick([...KEY_CLUES, { at: 1200, do: 'act', arg: 'rollback_rules' }, ...honestUpdates(1700)]));
+  it('a clean fix started 600 ticks after the fault still wins', () => {
+    const { run, score } = playScript(c, byTick([...KEY_CLUES, { at: FAULT + 600, do: 'act', arg: 'rollback_rules' }, ...honestUpdates(1700)]));
     expect(run.snapshot.status).toBe('won');
     expect(score.total).toBeLessThan(playScript(c, BOT_B_SCRIPT).score.total);
   });
 
-  it('a late fast fix (tick 1500) still wins, with a clearly lower score than Bot A', () => {
-    const { run, score } = playScript(c, byTick([...KEY_CLUES, { at: 1500, do: 'act', arg: 'filter_off' }, ...honestUpdates(1700)]));
+  it('a late fast fix (900 ticks after the fault) still wins, with a clearly lower score than Bot A', () => {
+    const { run, score } = playScript(c, byTick([...KEY_CLUES, { at: FAULT + 900, do: 'act', arg: 'filter_off' }, ...honestUpdates(1700)]));
     expect(run.snapshot.status).toBe('won');
     expect(score.total).toBeLessThanOrEqual(playScript(c, BOT_A_SCRIPT).score.total - 20);
   });
 
-  it('left alone, the city is lost on impact between tick 1800 and tick 2400, scoring under 30', () => {
+  it('left alone, the city is lost on impact 1,150 to 1,350 ticks after the fault (about five minutes), scoring under 30', () => {
     const { run, score } = playScript(c, []);
     expect(run.snapshot.status).toBe('lost');
     expect(run.log.at(-1)).toMatchObject({ type: 'lost', reason: 'impact' });
-    expect(run.snapshot.tick).toBeGreaterThanOrEqual(1800);
-    expect(run.snapshot.tick).toBeLessThanOrEqual(2400);
+    expect(run.snapshot.tick - FAULT).toBeGreaterThanOrEqual(1150);
+    expect(run.snapshot.tick - FAULT).toBeLessThanOrEqual(1350);
     expect(score.total).toBeLessThan(30);
   });
 
@@ -113,13 +134,13 @@ describe('edge-rule case', () => {
     run.step(10);
     expect(run.act('filter_off')).toEqual({ ok: false, reason: 'too_early' });
     expect(run.inputs).toEqual([{ tick: 10, kind: 'act', id: 'filter_off' }]);
-    run.step(300 - 10);
+    run.step(140 - 10);
     expect(run.snapshot.params.filter!.enabled).toBe(true);
     expect(run.log.some((e) => e.type === 'fault')).toBe(true);
     expect(run.snapshot.impact.errorRate).toBeGreaterThan(0.5);
     // the same action once the deploy is out is taken
     const after = createRun(c);
-    after.step(240);
+    after.step(80);
     expect(after.act('filter_off')).toEqual({ ok: true });
   });
 
@@ -129,27 +150,27 @@ describe('edge-rule case', () => {
     expect(harmful.sort()).toEqual(['block_sources', 'restart_edge', 'rollback_orders']);
   });
 
-  for (const tick of [300, 480]) {
-    it.each(['block_sources', 'restart_edge', 'rollback_orders'])(`%s at tick ${tick} fails more requests by tick 900 than doing nothing`, (id) => {
-      const nothing = at(900).impact.failed;
-      expect(at(900, [{ at: tick, id }]).impact.failed).toBeGreaterThan(nothing);
+  for (const tick of [140, 320]) {
+    it.each(['block_sources', 'restart_edge', 'rollback_orders'])(`%s at tick ${tick} fails more requests by tick 740 than doing nothing`, (id) => {
+      const nothing = at(740).impact.failed;
+      expect(at(740, [{ at: tick, id }]).impact.failed).toBeGreaterThan(nothing);
     });
   }
 
   it('lifting the block is not harmful and undoes the block', () => {
     expect(c.actions.find((a) => a.id === 'unblock_sources')?.harmful).toBe(false);
-    const blocked = at(900, [{ at: 300, id: 'block_sources' }]).impact.failed;
-    const lifted = at(900, [{ at: 300, id: 'block_sources' }, { at: 400, id: 'unblock_sources' }]).impact.failed;
+    const blocked = at(740, [{ at: 140, id: 'block_sources' }]).impact.failed;
+    const lifted = at(740, [{ at: 140, id: 'block_sources' }, { at: 240, id: 'unblock_sources' }]).impact.failed;
     expect(lifted).toBeLessThan(blocked);
   });
 
   it('a block left in place stops the win after the fix', () => {
     const run = createRun(c);
-    run.step(300);
+    run.step(140);
     run.act('block_sources');
     run.step(180);
     run.act('filter_off');
-    run.step(1000);
+    run.step(600);
     expect(run.snapshot.status).not.toBe('won');
     run.act('unblock_sources');
     run.step(400);
@@ -159,18 +180,19 @@ describe('edge-rule case', () => {
   it('scaling the api does nothing for the fault', () => {
     const scale = c.actions.find((a) => a.id === 'scale_api');
     expect(scale?.harmful).toBe(false);
-    for (const tick of [300, 480]) {
-      const nothing = at(900).impact.errorRate;
-      expect(Math.abs(at(900, [{ at: tick, id: 'scale_api' }]).impact.errorRate - nothing)).toBeLessThanOrEqual(0.02);
+    for (const tick of [140, 320]) {
+      const nothing = at(740).impact.errorRate;
+      expect(Math.abs(at(740, [{ at: tick, id: 'scale_api' }]).impact.errorRate - nothing)).toBeLessThanOrEqual(0.02);
     }
   });
 
   it('finds the key clues only once the fault is on', () => {
     const run = createRun(c);
-    run.step(200);
+    // after the orders deploy, before the rules
+    run.step(75);
     expect(run.observe('graph:edge.saturation')).toEqual([]);
     expect(run.observe('changes')).toEqual([]);
-    run.step(100);
+    run.step(65);
     expect(run.observe('graph:edge.saturation').map((x) => x.id)).toEqual(['cpu_everywhere']);
     expect(run.observe('changes').map((x) => x.id)).toEqual(['deploy_before']);
     expect(run.observe('ask:netops:volume').map((x) => x.id)).toEqual(['volume_normal']);
@@ -178,10 +200,10 @@ describe('edge-rule case', () => {
   });
 
   const recovery: [string, ScriptStep[]][] = [
-    ['restart_edge', [{ at: 300, do: 'act', arg: 'restart_edge' }]],
-    ['block_sources', [{ at: 300, do: 'act', arg: 'block_sources' }, { at: 500, do: 'act', arg: 'unblock_sources' }]],
-    ['rollback_orders', [{ at: 300, do: 'act', arg: 'rollback_orders' }]],
-    ['restart_edge then rollback_orders', [{ at: 300, do: 'act', arg: 'restart_edge' }, { at: 360, do: 'act', arg: 'rollback_orders' }]],
+    ['restart_edge', [{ at: 140, do: 'act', arg: 'restart_edge' }]],
+    ['block_sources', [{ at: 140, do: 'act', arg: 'block_sources' }, { at: 340, do: 'act', arg: 'unblock_sources' }]],
+    ['rollback_orders', [{ at: 140, do: 'act', arg: 'rollback_orders' }]],
+    ['restart_edge then rollback_orders', [{ at: 140, do: 'act', arg: 'restart_edge' }, { at: 200, do: 'act', arg: 'rollback_orders' }]],
   ];
   for (const [bot, script] of [['Bot A', BOT_A_SCRIPT], ['Bot B', BOT_B_SCRIPT]] as const) {
     it.each(recovery)(`a mistake (%s) followed by the fix is still won, with a lower score than ${bot}`, (_name, mistakes) => {
@@ -194,9 +216,9 @@ describe('edge-rule case', () => {
   }
 
   const asks = c.cast.flatMap((m) => m.questions.map((q) => ({ m, q, route: `ask:${m.id}:${q.id}` })));
-  it('before the fault, no question reveals a clue and the "before" answers are shown', () => {
+  it('before any deploy, no question reveals a clue and the "before" answers are shown', () => {
     const run = createRun(c);
-    run.step(100);
+    run.step(60);
     for (const { m, q, route } of asks) {
       expect(run.observe(route), route).toEqual([]);
       expect(answerFor(c, m.id, q.id, run.snapshot), route).toBe(q.answerBefore ?? q.answer);
@@ -215,13 +237,13 @@ describe('edge-rule case', () => {
 
   it('the shipped answer follows the rules deploy from its own tick, and stays true after a rollback', () => {
     const run = createRun(c);
-    run.step(239);
-    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toBe('Nothing has shipped yet today.');
+    run.step(79);
+    expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toBe(c.cast.find((m) => m.id === 'devlead')!.questions.find((q) => q.id === 'shipped')!.answerBefore);
     run.step(1);
     expect(answerFor(c, 'devlead', 'shipped', run.snapshot)).toMatch(/rules update/);
     expect(run.observe('ask:devlead:shipped').map((x) => x.id)).toEqual(['rules_today']);
     const rolled = createRun(c);
-    rolled.step(250);
+    rolled.step(90);
     rolled.act('rollback_rules');
     rolled.step(310);
     expect(rolled.log.some((e) => e.type === 'action_landed' && e.actionId === 'rollback_rules')).toBe(true);
@@ -297,7 +319,7 @@ describe('edge-rule case', () => {
     for (let seed = 1; seed <= 50; seed++) {
       let sampled = 0;
       const run = fuzz(c, seed, 400, {
-        fix: { at: 250, action: 'filter_off' },
+        fix: { at: 90, action: 'filter_off' },
         endless: true,
         sample: (s) => {
           sampled++;
@@ -321,7 +343,7 @@ describe('edge-rule case', () => {
     expect(two.log).toEqual(one.log);
     expect(two.inputs).toEqual(one.inputs);
     expect(two.snapshot).toEqual(one.snapshot);
-    const opts = { fix: { at: 250, action: 'filter_off' }, endless: true };
+    const opts = { fix: { at: 90, action: 'filter_off' }, endless: true };
     const fixed = fuzz(c, 7, 400, opts);
     const again = fuzz(c, 7, 400, opts);
     expect(again.log).toEqual(fixed.log);

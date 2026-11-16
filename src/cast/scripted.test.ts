@@ -34,9 +34,9 @@ const nudges = (lines: ChatLine[], k: CaseFile = c) => lines.filter((l) => l.tex
 describe('scripted cast', () => {
   it('posts the case line for a timeline message, from the character who sends it', async () => {
     const run = createRun(c);
-    const lines = await drive(scriptedCast(c), run, 300);
+    const lines = await drive(scriptedCast(c), run, 140);
     const msg = lines.find((l) => l.text === c.lines.boss_attack);
-    expect(msg).toMatchObject({ from: 'boss', tick: 300 });
+    expect(msg).toMatchObject({ from: 'boss', tick: 140 });
     expect(msg?.to).toBeUndefined();
   });
 
@@ -76,7 +76,7 @@ describe('scripted cast', () => {
     const run = createRun(c);
     const cast = scriptedCast(c);
     const state = { offered: 0 };
-    const before = await drive(cast, run, 280, state);
+    const before = await drive(cast, run, 120, state);
     run.update('investigating');
     const after = await drive(cast, run, W + 20, state);
     const f = firstFault(run.log);

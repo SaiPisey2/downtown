@@ -10,13 +10,13 @@ const c = cases['edge-rule']!;
 
 const INPUTS: PlayerInput[] = [
   { tick: 0, kind: 'observe', route: '' },
-  { tick: 250, kind: 'update', id: 'investigating' },
-  { tick: 300, kind: 'observe', route: 'graph:edge.saturation' },
-  { tick: 300, kind: 'hint' },
-  { tick: 360, kind: 'observe', route: 'changes' },
-  { tick: 480, kind: 'act', id: 'filter_off' },
-  { tick: 481, kind: 'act', id: 'filter_off' },
-  { tick: 482, kind: 'act', id: 'no_such_action' },
+  { tick: 90, kind: 'update', id: 'investigating' },
+  { tick: 140, kind: 'observe', route: 'graph:edge.saturation' },
+  { tick: 140, kind: 'hint' },
+  { tick: 160, kind: 'observe', route: 'changes' },
+  { tick: 182, kind: 'act', id: 'filter_off' },
+  { tick: 183, kind: 'act', id: 'filter_off' },
+  { tick: 184, kind: 'act', id: 'no_such_action' },
 ];
 
 /** base64url of UTF-8 text, as the encoder makes it */
@@ -24,7 +24,7 @@ const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64url');
 
 describe('encodeRun / decodeRun', () => {
   it('round-trips, keeping rejected acts and empty observes exactly as recorded', () => {
-    const data = encodeRun('edge-rule', 1, 1907, INPUTS);
+    const data = encodeRun('edge-rule', c.version, 1907, INPUTS);
     expect(data).toMatch(/^[A-Za-z0-9_-]+$/);
     const r = decodeRun(data, cases);
     expect(r.ok).toBe(true);
@@ -32,17 +32,17 @@ describe('encodeRun / decodeRun', () => {
     expect(r.run).toEqual({
       v: 1,
       c: 'edge-rule',
-      cv: 1,
+      cv: 2,
       s: 1907,
       i: [
         [0, 'o', ''],
-        [250, 'u', 'investigating'],
-        [300, 'o', 'graph:edge.saturation'],
-        [300, 'h'],
-        [360, 'o', 'changes'],
-        [480, 'a', 'filter_off'],
-        [481, 'a', 'filter_off'],
-        [482, 'a', 'no_such_action'],
+        [90, 'u', 'investigating'],
+        [140, 'o', 'graph:edge.saturation'],
+        [140, 'h'],
+        [160, 'o', 'changes'],
+        [182, 'a', 'filter_off'],
+        [183, 'a', 'filter_off'],
+        [184, 'a', 'no_such_action'],
       ],
     });
     expect(sharedInputs(r.run)).toEqual(INPUTS);
@@ -58,12 +58,20 @@ describe('encodeRun / decodeRun', () => {
     for (const [, data] of cases_) expect(decodeRun(data, cases)).toEqual({ ok: false, reason: 'malformed' });
     expect(decodeRun('A'.repeat(20_000), cases)).toEqual({ ok: false, reason: 'too_long' });
     expect(decodeRun(encodeRun('no-such-case', 1, 1, []), cases)).toEqual({ ok: false, reason: 'unknown_case' });
-    const newer = { ...cases, 'edge-rule': { ...c, version: 2 } };
-    expect(decodeRun(encodeRun('edge-rule', 1, 1, []), newer)).toEqual({ ok: false, reason: 'old_version' });
+    const newer = { ...cases, 'edge-rule': { ...c, version: c.version + 1 } };
+    expect(decodeRun(encodeRun('edge-rule', c.version, 1, []), newer)).toEqual({ ok: false, reason: 'old_version' });
+  });
+
+  it('refuses a link made against the released edge-rule (version 1) as made with an older version', () => {
+    expect(c.version).toBe(2);
+    const released = encodeRun('edge-rule', 1, 1907, [{ tick: 480, kind: 'act', id: 'filter_off' }]);
+    expect(decodeRun(released, cases)).toEqual({ ok: false, reason: 'old_version' });
+    // the tutorial did not change, so its links still play
+    expect(decodeRun(encodeRun('tutorial', 1, 7, []), cases).ok).toBe(true);
   });
 
   it('rejects inputs that are out of order, negative, fractional, too long, too many, or of the wrong shape', () => {
-    const bad = (i: unknown[]) => decodeRun(b64(JSON.stringify({ v: 1, c: 'edge-rule', cv: 1, s: 1, i })), cases);
+    const bad = (i: unknown[]) => decodeRun(b64(JSON.stringify({ v: 1, c: 'edge-rule', cv: c.version, s: 1, i })), cases);
     const malformed = { ok: false, reason: 'malformed' };
     expect(bad([[5, 'h'], [4, 'h']])).toEqual(malformed);
     expect(bad([[-1, 'h']])).toEqual(malformed);
@@ -82,7 +90,7 @@ describe('encodeRun / decodeRun', () => {
   });
 
   it('unknown ids inside inputs are harmless: the sim rejects or ignores them', () => {
-    const r = decodeRun(encodeRun('edge-rule', 1, 1907, [
+    const r = decodeRun(encodeRun('edge-rule', c.version, 1907, [
       { tick: 1, kind: 'act', id: 'nope' },
       { tick: 2, kind: 'update', id: 'nope' },
       { tick: 3, kind: 'observe', route: 'ask:nobody:nothing' },
@@ -94,11 +102,11 @@ describe('encodeRun / decodeRun', () => {
 
   it('a replay of a decoded bot run reproduces the bot score', () => {
     const script: ScriptStep[] = [
-      { at: 250, do: 'update', arg: 'investigating' },
-      { at: 300, do: 'observe', arg: 'graph:edge.saturation' },
-      { at: 360, do: 'observe', arg: 'changes' },
-      { at: 480, do: 'act', arg: 'filter_off' },
-      { at: 490, do: 'update', arg: 'cause_found' },
+      { at: 90, do: 'update', arg: 'investigating' },
+      { at: 140, do: 'observe', arg: 'graph:edge.saturation' },
+      { at: 160, do: 'observe', arg: 'changes' },
+      { at: 182, do: 'act', arg: 'filter_off' },
+      { at: 210, do: 'update', arg: 'cause_found' },
     ];
     const bot = playScript(c, script);
     expect(bot.score.outcome).toBe('won');

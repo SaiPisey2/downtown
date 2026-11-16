@@ -24,13 +24,13 @@ afterEach(() => setSpeed(1));
 
 describe('chat in the store', () => {
   it('offers every event of a many-tick jump to the cast, in order', async () => {
-    jump(c.scoring.updateEveryTicks + 250);
+    jump(c.scoring.updateEveryTicks + 90);
     await settle();
     const chat = g().chat;
     const attack = chat.find((l) => l.text === c.lines.boss_attack);
     const nudge = chat.find((l) => l.text === c.lines.nudge);
-    expect(attack).toMatchObject({ from: 'boss', tick: 300 });
-    expect(nudge).toMatchObject({ from: 'boss', tick: 242 + c.scoring.updateEveryTicks });
+    expect(attack).toMatchObject({ from: 'boss', tick: 140 });
+    expect(nudge).toMatchObject({ from: 'boss', tick: 82 + c.scoring.updateEveryTicks });
     expect(chat.indexOf(attack!)).toBeLessThan(chat.indexOf(nudge!));
     // ids are the store's own, unique and rising
     const ids = chat.map((l) => l.id);
@@ -39,7 +39,7 @@ describe('chat in the store', () => {
   });
 
   it('does not offer anything while paused, and catches up afterwards', async () => {
-    jump(299);
+    jump(139);
     g().setPaused(true, 'user');
     advance(250);
     await settle();
@@ -151,7 +151,7 @@ describe('chat in the store', () => {
       };
     });
     g().start('edge-rule');
-    jump(241); // volume_normal holds from tick 242
+    jump(81); // volume_normal holds from tick 82
     const done = g().ask('netops', 'volume');
     jump(20); // the answer is still arriving when the clue would have become true
     release();

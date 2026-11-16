@@ -38,6 +38,13 @@ const RULES: Rule[] = [
   { name: 'trouble words need recent errors', match: /\bdown\b|\berrors\b|timing out|still failing/i, holds: (x) => x.recentErr.some((e) => e >= 0.01) },
   { name: '"most people" needs most requests failing', match: /most people/i, holds: (x) => errNow(x) > 0.5 },
   { name: 'nothing shipped only before any deploy', match: /nothing has shipped/i, holds: (x) => !deployed(x) },
+  { name: 'no rules update only before it', match: /no rules update/i, holds: (x) => !deployed(x, 'filter') },
+  { name: 'two changes, orders first', match: /two changes went out|two things this afternoon/i, holds: (x) => {
+    const at = (t: string) => x.log.find((e) => e.type === 'deploy' && e.target === t)?.tick;
+    const o = at('orders');
+    const f = at('filter');
+    return o !== undefined && f !== undefined && o < f && x.snap.changes.filter((ch) => !ch.byPlayer).length === 2;
+  } },
   { name: 'no orders deploy only before it', match: /no orders deploy/i, holds: (x) => !deployed(x, 'orders') },
   { name: 'out of CPU only while the edge is full', match: /out of CPU|CPU is pinned|spending their CPU/i, holds: (x) => node(x, 'edge').saturation > 0.95 },
   { name: 'normal CPU only while the edge has room', match: /CPU looks normal/i, holds: (x) => node(x, 'edge').saturation < 0.8 },
@@ -49,13 +56,19 @@ const RULES: Rule[] = [
   { name: 'nothing broken needs no errors', match: /Nothing is broken|All quiet/i, holds: (x) => errNow(x) < 0.01 },
   { name: 'the filter is off', match: /filter is off/i, holds: (x) => x.snap.params.filter?.enabled === false },
   { name: 'rolled back rules', match: /rolled back everywhere|yesterday's rules/i, holds: (x) => x.snap.flags.filter?.rules === undefined },
-  { name: 'rules update out today', match: /rules update for the filter went out|pushed a rules update|Rules update 412 went out/i, holds: (x) => deployed(x, 'filter') },
+  { name: 'rules update out today', match: /\ba rules update for the filter|pushed a rules update|Rules update 412 went out/i, holds: (x) => deployed(x, 'filter') },
   { name: 'a third of visitors turned away', match: /a third of visitors/i, holds: (x) => { const g = node(x, 'gate'); return g.dropped / g.arrivals > 0.3 && g.dropped / g.arrivals < 0.37; } },
   { name: 'no block at the gate', match: /no block at the gate/i, holds: (x) => x.snap.flags.gate?.blocked === undefined },
   { name: 'the api, doubled and not busy', match: /twice the servers/i, holds: (x) => x.snap.params.api!.instances === 8 && node(x, 'api').saturation < 0.8 },
   { name: 'the edge serves less after a restart', match: /edge serves less/i, holds: (x) => x.snap.params.edge!.capacityMul < 1 },
   { name: 'orders short-handed', match: /orders service restarted/i, holds: (x) => x.snap.params.orders!.capacityMul < 1 },
-  { name: 'the wording fixes', match: /wording fixes|wording on the order page/i, holds: (x) => deployed(x, 'orders') },
+  { name: 'the wording fixes', match: /wording fixes|wording on the order page|orders deploy and then/i, holds: (x) => deployed(x, 'orders') },
+  { name: 'a small orders deploy, just before the rules', match: /small orders deploy, and just after it/i, holds: (x) => {
+    const at = (t: string) => x.log.find((e) => e.type === 'deploy' && e.target === t)?.tick;
+    const o = at('orders');
+    const f = at('filter');
+    return o !== undefined && f !== undefined && f > o && f - o <= 30;
+  } },
   { name: 'the site is back', match: /back for customers|going through again/i, holds: (x) => errNow(x) < 0.01 },
   // building logs
   { name: 'the edge is busy on request checks', match: /worker busy for 4000 ms/i, holds: (x) => node(x, 'edge').saturation > 0.95 && x.snap.flags.filter?.rules === '412' && x.snap.params.filter?.enabled === true },
@@ -100,27 +113,33 @@ const READ_BY_HAND: Record<string, string> = {
 type Script = [label: string, acts: [tick: number, id: string][]];
 
 const SCRIPTS: Record<string, Script[]> = {
+  // the orders deploy goes out at 68, the rules update at 80 and the fault shows at 82
   'edge-rule': [
     ['left alone: healthy, then the fault until the city is lost', []],
-    ['filter off as early as allowed', [[240, 'filter_off']]],
-    ['filter off at 480', [[480, 'filter_off']]],
-    ['rollback as early as allowed', [[240, 'rollback_rules']]],
-    ['rollback at 480', [[480, 'rollback_rules']]],
-    ['filter off, then the rollback as well', [[250, 'filter_off'], [260, 'rollback_rules']]],
-    ['restart the edge in the fault', [[300, 'restart_edge']]],
-    ['block the sources in the fault', [[300, 'block_sources']]],
-    ['block, then lift it, in the fault', [[300, 'block_sources'], [400, 'unblock_sources']]],
-    ['lift a block that was never there', [[300, 'unblock_sources']]],
-    ['roll back orders before its deploy', [[300, 'rollback_orders']]],
-    ['roll back orders after its deploy', [[450, 'rollback_orders']]],
-    ['double the api in the fault', [[300, 'scale_api']]],
-    ['recovered, then restart the edge', [[240, 'filter_off'], [300, 'restart_edge']]],
-    ['recovered, then block the sources', [[240, 'filter_off'], [300, 'block_sources']]],
-    ['recovered, then roll back orders', [[240, 'filter_off'], [300, 'rollback_orders']]],
-    ['recovered, then double the api', [[240, 'filter_off'], [300, 'scale_api']]],
-    ['recovered, then lift a block that was never there', [[240, 'filter_off'], [300, 'unblock_sources']]],
-    ['rolled back, then block the sources', [[240, 'rollback_rules'], [560, 'block_sources']]],
-    ['rolled back, then restart the edge', [[240, 'rollback_rules'], [560, 'restart_edge']]],
+    ['filter off as early as allowed, before the rules update', [[68, 'filter_off']]],
+    ['filter off as the rules update lands', [[80, 'filter_off']]],
+    ['filter off 100 ticks into the fault', [[182, 'filter_off']]],
+    ['filter off at 320', [[320, 'filter_off']]],
+    ['filter off 900 ticks into the fault', [[982, 'filter_off']]],
+    ['rollback as early as allowed, before the rules update', [[68, 'rollback_rules']]],
+    ['rollback as the rules update lands', [[80, 'rollback_rules']]],
+    ['rollback at 320', [[320, 'rollback_rules']]],
+    ['rollback 600 ticks into the fault', [[682, 'rollback_rules']]],
+    ['filter off, then the rollback as well', [[90, 'filter_off'], [100, 'rollback_rules']]],
+    ['restart the edge in the fault', [[140, 'restart_edge']]],
+    ['block the sources in the fault', [[140, 'block_sources']]],
+    ['block, then lift it, in the fault', [[140, 'block_sources'], [240, 'unblock_sources']]],
+    ['lift a block that was never there', [[140, 'unblock_sources']]],
+    ['roll back orders as it deploys, before the rules', [[68, 'rollback_orders']]],
+    ['roll back orders in the fault', [[140, 'rollback_orders']]],
+    ['double the api in the fault', [[140, 'scale_api']]],
+    ['recovered, then restart the edge', [[80, 'filter_off'], [200, 'restart_edge']]],
+    ['recovered, then block the sources', [[80, 'filter_off'], [200, 'block_sources']]],
+    ['recovered, then roll back orders', [[80, 'filter_off'], [200, 'rollback_orders']]],
+    ['recovered, then double the api', [[80, 'filter_off'], [200, 'scale_api']]],
+    ['recovered, then lift a block that was never there', [[80, 'filter_off'], [200, 'unblock_sources']]],
+    ['rolled back, then block the sources', [[80, 'rollback_rules'], [400, 'block_sources']]],
+    ['rolled back, then restart the edge', [[80, 'rollback_rules'], [400, 'restart_edge']]],
   ],
   tutorial: [
     ['left alone', []],
@@ -222,9 +241,17 @@ describe.each(Object.keys(SCRIPTS))('every line in %s is true when it can be sho
     const outcome = (label: string) => runs.find((r) => r.label === label)!.shown.find((s) => s.source.startsWith('outcome'))?.source;
     if (caseId === 'edge-rule') {
       expect(outcome('left alone: healthy, then the fault until the city is lost')).toBe('outcome_lost');
-      expect(outcome('filter off as early as allowed')).toBe('outcome_won');
-      expect(outcome('rollback as early as allowed')).toBe('outcome_won');
+      expect(outcome('filter off as early as allowed, before the rules update')).toBe('outcome_won');
+      expect(outcome('filter off 100 ticks into the fault')).toBe('outcome_won');
+      expect(outcome('rollback as early as allowed, before the rules update')).toBe('outcome_won');
+      expect(outcome('rollback 600 ticks into the fault')).toBe('outcome_won');
+      expect(outcome('filter off 900 ticks into the fault')).toBe('outcome_won');
       expect(outcome('rolled back, then block the sources')).toBe('outcome_lost');
+      // the window between the two deploys is played through: both before-answers and the orders answer are judged there
+      const between = runs[0]!.shown.filter((s) => s.tick >= 68 && s.tick < 80).map((s) => s.text);
+      const devlead = c.cast.find((m) => m.id === 'devlead')!;
+      expect(between).toContain(devlead.questions.find((q) => q.id === 'shipped')!.answerBefore);
+      expect(between).toContain(devlead.questions.find((q) => q.id === 'orders')!.answer);
     } else {
       expect(outcome('left alone')).toBe('outcome_lost');
       expect(outcome('rollback as early as allowed')).toBe('outcome_won');

@@ -20,7 +20,7 @@ const ev = (rate: number, retryRate = 0, failRate = 0): EdgeView => ({ rate, ret
 const total = (b: ReturnType<typeof dotBudget>) =>
   Object.values(b).reduce((s, k) => s + k.ok + k.retry + k.failed, 0);
 
-/** The edge-rule city at tick 320: a retry storm into the edge, everything after it thinner. */
+/** The edge-rule city a little after the fault: a retry storm into the edge, everything after it thinner. */
 const failing: Record<string, EdgeView> = {
   'gate>edge': ev(2000, 4319, 1440),
   'edge>web': ev(1062),
@@ -183,7 +183,8 @@ describe('healthyInflow', () => {
   it('matches what each edge-rule building receives on a quiet afternoon', () => {
     const c = cases['edge-rule']!;
     const run = createRun(c, c.seed);
-    run.step(200);
+    // before the first deploy, at tick 68
+    run.step(60);
     const want = healthyInflow(c);
     for (const [id, v] of Object.entries(run.snapshot.nodes)) expect(want[id]).toBeCloseTo(v.arrivals, 6);
   });

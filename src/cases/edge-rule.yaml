@@ -1,5 +1,5 @@
 id: edge-rule
-version: 1
+version: 2
 title: The rule that ate the city
 seed: 1907
 maxTicks: 3600
@@ -41,12 +41,18 @@ edges:
   - { from: orders,   to: db,       fanout: 1,   timeoutMs: 5000,  retries: 0 }
 
 timeline:
-  - at: 240
+  # a harmless deploy just before the real one, so the change log holds two suspects when the fault shows
+  - at: 68
+    kind: deploy
+    target: orders
+    label: orders 7.3.1 (wording fixes)
+    modifier: { target: orders, flags: { build: "7.3.1" } }
+  - at: 80
     kind: deploy
     target: filter
     label: rules update 412
     modifier: { target: filter, flags: { rules: "412" } }
-  - at: 242
+  - at: 82
     kind: modify
     target: edge
     label: one rule in update 412 burns the edge CPU
@@ -58,13 +64,8 @@ timeline:
           - { metric: filter.flag:rules, op: "==", value: "412" }
           - { metric: filter.enabled, op: "==", value: true }
   # the stakeholder speaks only while most requests are failing, never after the city is back
-  - { at: 300, kind: message, from: boss, lineKey: boss_attack, when: { metric: city.errorRate, op: ">", value: 0.5 } }
-  - at: 420
-    kind: deploy
-    target: orders
-    label: orders 7.3.1 (wording fixes)
-    modifier: { target: orders, flags: { build: "7.3.1" } }
-  - { at: 540, kind: message, from: boss, lineKey: boss_still_down, when: { metric: city.errorRate, op: ">", value: 0.5 } }
+  - { at: 140, kind: message, from: boss, lineKey: boss_attack, when: { metric: city.errorRate, op: ">", value: 0.5 } }
+  - { at: 380, kind: message, from: boss, lineKey: boss_still_down, when: { metric: city.errorRate, op: ">", value: 0.5 } }
 
 actions:
   - id: filter_off
@@ -72,7 +73,7 @@ actions:
     label: Switch the filter off everywhere
     risk: Requests reach the city unchecked for as long as the filter stays off.
     verb: switch
-    delayTicks: 20
+    delayTicks: 80
     effects:
       - { target: filter, set: { enabled: false } }
     resolves: true
@@ -147,7 +148,7 @@ actions:
     verb: rollback
     delayTicks: 30
     effects:
-      - { target: orders, mul: { capacityMul: 0.6 }, forTicks: 120 }
+      - { target: orders, mul: { capacityMul: 0.5 }, forTicks: 30 }
     clears: [build]
     resolves: false
     harmful: true
@@ -157,10 +158,10 @@ win:
   cond:
     all:
       - { metric: city.errorRate, op: "<", value: 0.01 }
-      - { metric: city.tick, op: ">=", value: 250 }
+      - { metric: city.tick, op: ">=", value: 90 }
   holdTicks: 120
 lose:
-  maxFailedRequests: 2700000
+  maxFailedRequests: 1790000
 
 clues:
   - id: cpu_everywhere
@@ -177,7 +178,7 @@ clues:
     text: Rules update 412 went out to the filter and reached every edge machine in one step.
   - id: volume_normal
     route: ask:netops:volume
-    when: { metric: city.tick, op: ">=", value: 242 }
+    when: { metric: city.tick, op: ">=", value: 82 }
     weight: 6
     text: Traffic volume is normal and comes from the usual places. This does not look like an attack.
   - id: orders_fine
@@ -197,18 +198,18 @@ clues:
     text: The edge machines are spending their CPU on request checks, not on moving traffic.
   - id: no_network_change
     route: ask:netops:network
-    when: { metric: city.tick, op: ">=", value: 242 }
+    when: { metric: city.tick, op: ">=", value: 82 }
     weight: 2
     text: Nobody on the network team changed anything today.
   - id: rules_today
     route: ask:devlead:shipped
     # the deploy's own tick; the rules flag alone would read false again after rollback_rules clears it
-    when: { metric: city.tick, op: ">=", value: 240 }
+    when: { metric: city.tick, op: ">=", value: 80 }
     weight: 7
-    text: A rules update for the filter went out today. Rules updates reach every edge machine at the same time.
+    text: Two changes went out today, an orders deploy and then a rules update for the filter. Rules updates reach every edge machine at the same time.
   - id: orders_change_small
     route: ask:devlead:orders
-    when: { metric: city.tick, op: ">=", value: 420 }
+    when: { metric: city.tick, op: ">=", value: 68 }
     weight: 2
     text: The orders deploy only changed some wording on the order page. It does not touch how orders are handled.
   - id: db_quiet
@@ -326,8 +327,8 @@ cast:
     questions:
       - id: shipped
         label: Did anything ship today?
-        answer: The filter team pushed a rules update this afternoon. Those go to every edge machine at the same moment.
-        answerBefore: Nothing has shipped yet today.
+        answer: Two things this afternoon. My team put out a small orders deploy, and just after it the filter team pushed a rules update. Those go to every edge machine at the same moment.
+        answerBefore: No rules update for the filter has gone out today.
         reveals: rules_today
       - id: orders
         label: What was in the orders deploy?
