@@ -206,7 +206,7 @@ describe('aiCast', () => {
 
   it('review streams from the review model and fails loudly, with no scripted stand-in', async () => {
     const run = createRun(c);
-    run.step(250);
+    run.step(90);
     run.act('rollback_rules');
     run.step(900);
     const ctx = { c, final: run.snapshot, log: run.log, chat: [] };
@@ -220,7 +220,7 @@ describe('aiCast', () => {
 
   it('the review has its own cap of 1,500 characters; a chat reply stays at 600', async () => {
     const run = createRun(c);
-    run.step(250);
+    run.step(90);
     run.act('rollback_rules');
     run.step(900);
     const ctx = { c, final: run.snapshot, log: run.log, chat: [] };

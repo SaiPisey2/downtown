@@ -32,7 +32,7 @@ async function played(k: CaseFile, tick: number): Promise<{ run: Run; ctx: (cast
   const harmful = k.actions.filter((a) => a.harmful).map((a) => a.id);
   while (run.snapshot.tick < tick && run.snapshot.status === 'running') {
     run.step(1);
-    if (run.snapshot.tick === Math.min(tick - 30, 250)) for (const a of harmful) run.act(a);
+    if (run.snapshot.tick === Math.min(tick - 30, 90)) for (const a of harmful) run.act(a);
     for (const e of run.log.slice(offered)) for (const l of await cast.onEvent(e, run.snapshot)) push(l);
     offered = run.log.length;
     if (cast.onTick) for (const l of await cast.onTick(run.snapshot)) push(l);
@@ -136,12 +136,12 @@ describe('castPrompt', () => {
 describe('reviewPrompt', () => {
   it('carries the log, the debrief and the numeric score, and asks for two short judgements with quoted evidence', async () => {
     const run = createRun(c);
-    run.step(250);
+    run.step(90);
     run.update('attack');
     run.act('rollback_rules');
     run.step(800);
     const s = score(c, run.log, run.snapshot);
-    const r = reviewPrompt(c, run.log, s, [{ id: 1, tick: 260, from: 'you', to: 'devlead', text: 'I think the filter rules\u0007 broke it' }]);
+    const r = reviewPrompt(c, run.log, s, [{ id: 1, tick: 100, from: 'you', to: 'devlead', text: 'I think the filter rules\u0007 broke it' }]);
     const all = JSON.stringify(r);
     expect(all).toContain(c.debrief.happened);
     expect(all).toContain(String(s.total));

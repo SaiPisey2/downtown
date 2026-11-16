@@ -44,7 +44,7 @@ describe('scripted cast', () => {
     const run = createRun(c);
     const cast = scriptedCast(c);
     const state = { offered: 0 };
-    await drive(cast, run, 250, state);
+    await drive(cast, run, 90, state);
     expect(run.act('restart_edge').ok).toBe(true);
     const lines = await drive(cast, run, 60, state);
     const landed = run.log.find((e) => e.type === 'action_landed' && e.actionId === 'restart_edge')!;
@@ -107,7 +107,7 @@ describe('scripted cast', () => {
     const won = createRun(c);
     const cast = scriptedCast(c);
     const state = { offered: 0 };
-    await drive(cast, won, 250, state);
+    await drive(cast, won, 90, state);
     won.act('rollback_rules');
     const rest = await drive(cast, won, 1000, state);
     expect(won.snapshot.status).toBe('won');
