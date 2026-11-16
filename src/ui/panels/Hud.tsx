@@ -1,4 +1,4 @@
-import { cases } from '../../cases';
+import { cases, impactLevel } from '../../cases';
 import { activeAiSettings, useLiveSettings } from '../../cast/settings';
 import { useGame } from '../../game/store';
 import { clock } from '../logs';
@@ -9,9 +9,14 @@ import { HealthIcon } from './HealthIcon';
 
 const pct = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 
+/**
+ * Customer impact as a share of the failed requests the city can take. Past
+ * half way it reads "rising", past 80 percent "critical": a word and a shape
+ * as well as a colour, in the space the plain label takes.
+ */
 function Impact({ failed, limit }: { failed: number; limit: number }) {
   const share = Math.min(1, Math.max(0, failed / limit));
-  const level = share >= 0.75 ? 'bad' : share >= 0.4 ? 'warn' : 'ok';
+  const level = impactLevel(share);
   const shown = pct.format(share * 100);
   return (
     <div className={`impact impact-${level}`}>
@@ -22,12 +27,19 @@ function Impact({ failed, limit }: { failed: number; limit: number }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(share * 100)}
-        aria-valuetext={`${shown}% of the failed requests the city can take`}
+        aria-valuetext={`${shown}% of the failed requests the city can take${level === 'ok' ? '' : `, ${level}`}`}
       >
         <div className="meter-fill" style={{ width: `${share * 100}%` }} />
       </div>
       <span className="impact-num">{shown}%</span>
-      <span className="impact-word">customer impact</span>
+      {level === 'ok' ? (
+        <span className="impact-word">customer impact</span>
+      ) : (
+        <span className="impact-word impact-state">
+          <HealthIcon health={level === 'critical' ? 'bad' : 'warn'} />
+          impact {level}
+        </span>
+      )}
     </div>
   );
 }
@@ -115,11 +127,13 @@ export function Hud() {
           disabled={ended}
           onClick={askHint}
           title="Shows one clue you have not found. Costs 3 points."
+          aria-label="Hint, costs 3 points"
         >
-          Hint <span className="cost">−3 points</span>
+          Hint <span className="cost">−3</span>
         </button>
-        <button type="button" className="btn btn-hud" aria-keyshortcuts="H" onClick={goHome} title="Home view (H)">
-          Home view
+        <button type="button" className="btn btn-hud btn-hud-icon" aria-keyshortcuts="H" onClick={goHome} title="Home view (H)">
+          <HomeIcon />
+          <span className="sr-only">Home view</span>
         </button>
         <button
           type="button"
@@ -179,6 +193,14 @@ export function GearIcon() {
         strokeWidth="1.3"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function HomeIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d="M2.5 7.5L8 2.8l5.5 4.7M4.2 6.4v6.8h2.9V9.6h1.8v3.6h2.9V6.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }

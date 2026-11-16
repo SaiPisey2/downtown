@@ -132,6 +132,57 @@ test('edge-rule left alone is lost', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('at 1280 px the HUD shows the whole case title with an action on its way', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await startFromTitle(page);
+  await jumpTo(page, 100);
+  await page.evaluate(() => window.__downtown!.state().act('rollback_rules'));
+  const hud = page.getByRole('banner');
+  await expect(hud.getByRole('list', { name: /actions on their way/i }).getByText(/lands in/)).toBeVisible();
+  const title = hud.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText('The rule that ate the city');
+  const fit = await title.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+  // every control is still on screen, and still named in full
+  for (const name of [/^team/i, /pause|resume/i, /hint, costs 3 points/i, /home view/i, /change log/i, /notebook/i, /settings/i]) {
+    const box = await hud.getByRole('button', { name }).boundingBox();
+    expect(box, String(name)).not.toBeNull();
+    expect(box!.x + box!.width, String(name)).toBeLessThanOrEqual(1280);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('customer impact says when it is rising and when it is critical, and the boss says so too', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await startFromTitle(page);
+  const hud = page.getByRole('banner');
+  const meter = hud.getByRole('meter', { name: 'Customer impact' });
+  await jumpTo(page, 300);
+  await expect(hud.getByText('customer impact')).toBeVisible();
+  await expect(hud.getByText(/rising|critical/)).toHaveCount(0);
+
+  // left alone, impact passes half way about 620 ticks into the fault, and 80 percent about 1,000 ticks in
+  await jumpTo(page, 800);
+  await expect(hud.getByText('impact rising', { exact: true })).toBeVisible();
+  await expect(meter).toHaveAttribute('aria-valuetext', /, rising$/);
+  await expect(hud.locator('.impact-state svg')).toHaveCount(1);
+  await jumpTo(page, 1180);
+  await expect(hud.getByText('impact critical', { exact: true })).toBeVisible();
+  await expect(meter).toHaveAttribute('aria-valuetext', /, critical$/);
+
+  // Ruth sent one escalation for each
+  await hud.getByRole('button', { name: /^team/i }).click();
+  const chat = page.getByRole('complementary', { name: /team chat/i });
+  await chat.getByRole('button', { name: /ruth/i }).click();
+  const thread = chat.getByRole('log', { name: /ruth/i });
+  await expect(thread.getByText('Customer impact is past half way', { exact: false })).toHaveCount(1);
+  await expect(thread.getByText('Customer impact is over 80 percent', { exact: false })).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('the first case holds at least 30 frames per second', async ({ page }) => {
   // software rendering says nothing about real frame rates; HEADED=1 runs this on the real GPU
   test.skip(process.env.HEADED !== '1', 'needs HEADED=1 and a real GPU');

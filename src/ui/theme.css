@@ -304,10 +304,10 @@
   background: var(--teal);
   transition: width 300ms ease-out;
 }
-.impact-warn .meter-fill {
+.impact-rising .meter-fill {
   background: var(--amber);
 }
-.impact-bad .meter-fill {
+.impact-critical .meter-fill {
   background: var(--red);
 }
 .impact-num {
@@ -316,15 +316,23 @@
   min-width: 3ch;
   text-align: right;
 }
-.impact-warn .impact-num {
+.impact-rising .impact-num,
+.impact-rising .impact-word {
   color: var(--amber);
 }
-.impact-bad .impact-num {
+.impact-critical .impact-num,
+.impact-critical .impact-word {
   color: var(--red);
 }
 .impact-word {
   color: var(--text-dim);
   font-size: 13px;
+}
+.impact-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
 }
 
 .hud-buttons {

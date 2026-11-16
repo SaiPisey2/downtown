@@ -146,7 +146,8 @@ test('pause, hints and the away notice', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__downtown!.state().paused)).toBe(false);
 
   const hint = page.getByRole('button', { name: /hint/i });
-  await expect(hint).toContainText('−3 points');
+  await expect(hint).toContainText('−3');
+  await expect(hint).toHaveAccessibleName('Hint, costs 3 points');
   // orders start failing at tick 16; from then two clues are true: the shop's new build in the changes,
   // and Priya's word that she shipped it
   await expect.poll(() => tick(page), { timeout: 15_000 }).toBeGreaterThan(17);
