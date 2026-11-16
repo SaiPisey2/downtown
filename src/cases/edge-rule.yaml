@@ -29,7 +29,7 @@ nodes:
   db:       { instances: 3,  rpsPerInstance: 1000, costMul: 1, capacityMul: 1, enabled: true, queueMax: 3000, baseLatencyMs: 5 }
 
 edges:
-  - { from: gate,     to: edge,     fanout: 1,   timeoutMs: 10000, retries: 3 }
+  - { from: gate,     to: edge,     fanout: 1,   timeoutMs: 10000, retries: 2 }
   - { from: edge,     to: web,      fanout: 0.6, timeoutMs: 5000,  retries: 0 }
   - { from: edge,     to: api,      fanout: 0.4, timeoutMs: 5000,  retries: 0 }
   - { from: web,      to: cache,    fanout: 1,   timeoutMs: 5000,  retries: 0 }
@@ -161,7 +161,7 @@ win:
       - { metric: city.tick, op: ">=", value: 90 }
   holdTicks: 120
 lose:
-  maxFailedRequests: 1790000
+  maxFailedRequests: 1500000
 
 clues:
   - id: cpu_everywhere
@@ -234,7 +234,7 @@ scoring:
   updateEveryTicks: 120
   cleanFixAction: rollback_rules
   shortcutActions: [filter_off]
-  shortcutPenalty: 8
+  shortcutPenalty: 10
 
 signals:
   graphs:

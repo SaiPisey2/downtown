@@ -27,6 +27,8 @@ export function playScript(c: CaseFile, script: ScriptStep[], seed: number = c.s
 export interface FuzzOptions {
   /** sees the snapshot at every tick that is a multiple of 50 */
   sample?: (s: Snapshot) => void;
+  /** sees the snapshot at every tick */
+  every?: (s: Snapshot) => void;
   /** a fix the player applies at a set tick, so the recovery and long runs get exercised */
   fix?: { at: number; action: string };
   /** play a copy of the case that cannot be won or lost on impact, so the run lasts to maxTicks */
@@ -38,7 +40,7 @@ export interface FuzzOptions {
  * each after a random jump forward. Deterministic for a given seed.
  */
 export function fuzz(c: CaseFile, seed: number, steps: number, opts: FuzzOptions = {}): Run {
-  const { sample, fix, endless } = opts;
+  const { sample, every, fix, endless } = opts;
   const rng = makeRng(seed);
   const model: CaseFile = endless
     ? { ...c, win: { ...c.win, holdTicks: c.maxTicks + 1 }, lose: { maxFailedRequests: Number.MAX_VALUE } }
@@ -59,6 +61,7 @@ export function fuzz(c: CaseFile, seed: number, steps: number, opts: FuzzOptions
       }
       run.step();
       if (sample && run.snapshot.tick % 50 === 0) sample(run.snapshot);
+      every?.(run.snapshot);
     }
   };
   for (let i = 0; i < steps && run.snapshot.status === 'running'; i++) {

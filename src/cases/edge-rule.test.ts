@@ -63,7 +63,8 @@ describe('edge-rule case', () => {
       expect(run.snapshot.impact.errorRate, `tick ${t}`).toBeLessThan(0.01);
     }
     run.step(140 - 79);
-    expect(run.snapshot.impact.errorRate).toBeGreaterThan(0.6);
+    // most requests fail (the gate retries twice)
+    expect(run.snapshot.impact.errorRate).toBeGreaterThan(0.55);
     expect(run.snapshot.nodes.edge!.saturation).toBe(1);
     const faults = run.log.filter((e) => e.type === 'fault');
     expect(faults[0]?.tick).toBe(FAULT);
@@ -89,9 +90,12 @@ describe('edge-rule case', () => {
   it('Bot A: switching the filter off wins with a good score, less the fast-fix penalty', () => {
     const { run, score } = playScript(c, BOT_A_SCRIPT);
     expect(run.snapshot.status).toBe('won');
-    expect(score.shortcut).toBe(-8);
+    expect(score.shortcut).toBe(-10);
     expect(score.total).toBeGreaterThanOrEqual(80);
     expect(score.total).toBeLessThanOrEqual(88);
+    // kept off the edges of its band, so a one-point shift elsewhere does not break it
+    expect(score.total).toBeGreaterThanOrEqual(83);
+    expect(score.total).toBeLessThanOrEqual(86);
     // the meter shows real pressure at the win
     expect(share(run.snapshot)).toBeGreaterThanOrEqual(0.12);
     expect(share(run.snapshot)).toBeLessThanOrEqual(0.25);
@@ -366,5 +370,96 @@ describe('edge-rule case', () => {
     expect(again.log).toEqual(fixed.log);
     expect(again.inputs).toEqual(fixed.inputs);
     expect(again.snapshot).toEqual(fixed.snapshot);
+  });
+
+  describe('no trap: a mistake around the fix never leaves the city without a winning move', () => {
+    type Act = { at: number; id: string };
+    const delay = (id: string) => c.actions.find((a) => a.id === id)!.delayTicks;
+    /** plays the acts, one tick at a time, and keeps the city's error rate at every tick */
+    const play = (acts: Act[], model = c) => {
+      const run = createRun(model);
+      const err: number[] = [];
+      const todo = [...acts].sort((a, b) => a.at - b.at);
+      while (run.snapshot.status === 'running') {
+        while (todo.length && todo[0]!.at <= run.snapshot.tick) {
+          const a = todo.shift()!;
+          expect(run.act(a.id), `${a.id} at ${a.at}`).toEqual({ ok: true });
+        }
+        run.step();
+        err[run.snapshot.tick] = run.snapshot.impact.errorRate;
+      }
+      return { run, err };
+    };
+    const FIX_AT = FAULT + 100;
+    const mistakes = (land: number): [string, Act[]][] => [
+      ['rollback_orders', [{ at: land - delay('rollback_orders'), id: 'rollback_orders' }]],
+      ['restart_edge', [{ at: land - delay('restart_edge'), id: 'restart_edge' }]],
+      ['block_sources, lifted 100 ticks later', [
+        { at: land - delay('block_sources'), id: 'block_sources' },
+        { at: land - delay('block_sources') + 100, id: 'unblock_sources' },
+      ]],
+    ];
+    const sweep: { label: string; acts: Act[] }[] = [];
+    for (const fix of ['filter_off', 'rollback_rules']) {
+      const fixLands = FIX_AT + delay(fix);
+      for (let off = -60; off <= 180; off += 10) {
+        for (const [name, acts] of mistakes(fixLands + off)) {
+          sweep.push({ label: `${fix} at ${FIX_AT}, ${name} landing at fix${off >= 0 ? '+' : ''}${off}`, acts: [{ at: FIX_AT, id: fix }, ...acts] });
+        }
+      }
+    }
+
+    it('every mistake landing from 60 ticks before the fix lands to 180 after, around either fix, is still won', () => {
+      const lost = sweep.filter(({ acts }) => play(acts).run.snapshot.status !== 'won').map((x) => x.label);
+      expect(lost).toEqual([]);
+    }, 60_000);
+
+    /** the last tick a harmful effect is still on, from the log: restarts and rollbacks for their time, a block until it is lifted */
+    const quietFrom = (log: readonly import('../sim').GameEvent[]): number => {
+      let quiet = 0;
+      let blockedSince: number | null = null;
+      for (const e of log) {
+        if (e.type !== 'action_landed') continue;
+        if (e.actionId === 'block_sources') blockedSince = e.tick;
+        if (e.actionId === 'unblock_sources' && blockedSince !== null) { quiet = Math.max(quiet, e.tick); blockedSince = null; }
+        for (const m of c.actions.find((a) => a.id === e.actionId)?.effects ?? []) {
+          if (m.forTicks !== undefined && c.actions.find((a) => a.id === e.actionId)!.harmful) quiet = Math.max(quiet, e.tick + m.forTicks);
+        }
+      }
+      return blockedSince === null ? quiet : Infinity;
+    };
+    const fixedAt = (log: readonly import('../sim').GameEvent[]) =>
+      log.find((e) => e.type === 'action_landed' && (e.actionId === 'filter_off' || e.actionId === 'rollback_rules'))?.tick;
+    const endless = { ...c, win: { ...c.win, holdTicks: c.maxTicks + 1 }, lose: { maxFailedRequests: Number.MAX_VALUE } };
+
+    it('once the fix has landed and no harmful effect is on, the city is back under 1% errors within 300 ticks', () => {
+      const bad: string[] = [];
+      const check = (label: string, log: readonly import('../sim').GameEvent[], errAt: (t: number) => number | undefined, end: number) => {
+        const fixed = fixedAt(log);
+        if (fixed === undefined) return false;
+        const from = Math.max(fixed, quietFrom(log));
+        if (from + 300 > end) return false;
+        let ok = false;
+        for (let t = from; t <= from + 300 && !ok; t++) ok = (errAt(t) ?? 1) < 0.01;
+        if (!ok) bad.push(`${label}: still failing 300 ticks after tick ${from}`);
+        return true;
+      };
+      for (const { label, acts } of sweep) {
+        const { run, err } = play(acts, endless);
+        expect(check(label, run.log, (t) => err[t], run.snapshot.tick), label).toBe(true);
+      }
+      // random players with a fix, playing on to the end of the clock
+      let checked = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const err: number[] = [];
+        const run = fuzz(c, seed, 60, { fix: { at: FIX_AT, action: 'filter_off' }, endless: true, every: (s) => { err[s.tick] = s.impact.errorRate; } });
+        // then left alone to the end of the clock
+        while (run.snapshot.status === 'running') err[run.step().tick] = run.snapshot.impact.errorRate;
+        if (check(`fuzz seed ${seed}`, run.log, (t) => err[t], run.snapshot.tick)) checked++;
+      }
+      expect(bad).toEqual([]);
+      // most random runs go quiet long enough before the clock ends to be judged
+      expect(checked).toBeGreaterThanOrEqual(10);
+    }, 60_000);
   });
 });
