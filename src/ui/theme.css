@@ -227,7 +227,7 @@
   height: var(--hud-h);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   padding: 0 12px 0 16px;
   background: linear-gradient(180deg, rgba(8, 14, 30, 0.92), rgba(10, 17, 35, 0.82));
   border-bottom: 1px solid var(--line);
@@ -292,7 +292,7 @@
   white-space: nowrap;
 }
 .meter {
-  width: 96px;
+  width: 72px;
   height: 8px;
   border-radius: 99px;
   background: rgba(150, 178, 230, 0.16);
@@ -363,6 +363,53 @@
   font-weight: 700;
   text-align: center;
   background: rgba(150, 178, 230, 0.2);
+}
+
+/* narrower windows: the case title keeps its room, the extras give way first */
+@media (max-width: 1400px) {
+  .hud-mark {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  /* the clock's labels stay for screen readers */
+  .hud-k {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .hud-clock {
+    gap: 8px;
+  }
+}
+@media (max-width: 1020px) {
+  .impact-ok .impact-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .hud-buttons {
+    gap: 4px;
+  }
+  .btn-hud {
+    padding: 6px 7px;
+  }
+}
+@media (max-width: 960px) {
+  .hud {
+    gap: 8px;
+  }
+  .meter {
+    width: 52px;
+  }
+  /* the button's name still says what a hint costs */
+  .btn-hud .cost {
+    display: none;
+  }
 }
 
 .hud-pending {
