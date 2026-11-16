@@ -23,7 +23,7 @@ then open the address it prints (http://127.0.0.1:5173).
 1. Inspect: click a building to see its graphs, logs and recent changes; the change log covers the whole city.
 2. Ask: each teammate has a few questions they can answer, and what they know changes as the incident unfolds.
 3. Act: actions sit on each building's Actions tab, say what they risk, and take time to land.
-4. Update the boss: she asks what to tell customers; honest updates count, spin earns nothing.
+4. Update the boss: she asks what to tell customers, and presses harder as customer impact passes half way and then 80 percent; honest updates count, spin earns nothing.
 5. Debrief: a score in five parts, a timeline of your run, what really happened, and a link that replays your run.
 
 | Looking into a failing building | The debrief |
@@ -58,7 +58,7 @@ A case is one YAML file. In brief:
 - `timeline`: what happens and when — deploys, faults, messages from the boss.
 - `actions`: what the player can do on each building, how long it takes and what it changes.
 - `clues`: each fact the player can find, where it is found (a graph, a log, the change log or a question) and when it becomes true.
-- `cast`: teammates with their questions and answers, and the stakeholder.
+- `cast`: teammates with their questions and answers, and the stakeholder, whose fixed lines (the nudge, the acknowledgements, the outcome and the two escalations, `impact_rising` and `impact_critical`) the loader checks for.
 - `updates`, `win`, `lose`, `scoring` and `debrief`: what the boss can be told, how the run ends and how it is scored and explained.
 
 The rule that keeps a case fair: every fact a character can reveal is a listed clue, and a question that tells a fact names the clue it reveals. The loader checks that clues and questions point at each other and refuses a case where they do not. `src/cases/tutorial.yaml` is the small example to start from.
