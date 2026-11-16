@@ -209,7 +209,7 @@ test('graphs left open from before the fault find the key clue when it shows, wi
   test.setTimeout(60_000);
   const errors = collectErrors(page);
   await start(page, 'edge-rule');
-  await jumpTo(page, 200);
+  await jumpTo(page, 60);
   await page.getByRole('button', { name: 'Edge', exact: true }).click();
   const panel = page.getByRole('complementary', { name: /edge building/i });
   await expect(panel.getByRole('img', { name: /saturation/i })).toBeVisible();
@@ -218,8 +218,8 @@ test('graphs left open from before the fault find the key clue when it shows, wi
   expect(await looks(page, 'graph:edge.saturation')).toBe(0);
   expect(await page.evaluate(() => window.__downtown!.state().found)).toEqual([]);
 
-  // the panel stays open while the fault arrives
-  await jumpTo(page, 260);
+  // the panel stays open while the fault arrives at tick 82
+  await jumpTo(page, 100);
   await expect.poll(() => page.evaluate(() => window.__downtown!.state().found), { timeout: 5_000 }).toContain('cpu_everywhere');
   await expect(page.getByRole('status').filter({ hasText: 'Clue found' })).toBeVisible();
   await page.waitForTimeout(1000);
@@ -231,14 +231,21 @@ test('the change log left open across the deploy finds the deploy clue, with one
   test.setTimeout(60_000);
   const errors = collectErrors(page);
   await start(page, 'edge-rule');
-  await jumpTo(page, 200);
+  await jumpTo(page, 60);
   await press(page, /change log/i);
   const log = page.getByRole('complementary', { name: /change log/i });
   await expect(log).toContainText('Nothing has changed yet today.');
   expect(await looks(page, 'changes')).toBe(0);
 
-  await jumpTo(page, 250);
+  // the orders deploy at 68 is a change, but not a clue
+  await jumpTo(page, 72);
+  await expect(log).toContainText('orders 7.3.1');
+  await page.waitForTimeout(1000);
+  expect(await looks(page, 'changes')).toBe(0);
+
+  await jumpTo(page, 90);
   await expect(log).toContainText('rules update 412');
+  await expect(log).toContainText('orders 7.3.1');
   await expect.poll(() => page.evaluate(() => window.__downtown!.state().found), { timeout: 5_000 }).toContain('deploy_before');
   await page.waitForTimeout(1000);
   expect(await looks(page, 'changes')).toBe(1);

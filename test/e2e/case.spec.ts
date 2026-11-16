@@ -58,8 +58,8 @@ test('edge-rule played to a win through the interface', async ({ page }) => {
   const foreign = collectForeign(page);
   await startFromTitle(page);
 
-  // the rules update lands at 240 and the edge runs out of CPU at 242
-  await jumpTo(page, 250);
+  // the orders deploy goes out at 68, the rules update at 80, and the edge runs out of CPU at 82
+  await jumpTo(page, 90);
   const clueToast = page.getByRole('status').filter({ hasText: 'Clue found' });
 
   // look at the edge's graphs while the clock runs, until the clue is noted
@@ -137,7 +137,7 @@ test('the first case holds at least 30 frames per second', async ({ page }) => {
   test.skip(process.env.HEADED !== '1', 'needs HEADED=1 and a real GPU');
   test.setTimeout(60_000);
   await startFromTitle(page);
-  await jumpTo(page, 250);
+  await jumpTo(page, 90);
   await setRunning(page, true);
   await page.waitForTimeout(5_000);
   expect(await page.evaluate(() => window.__downtown!.fps())).toBeGreaterThanOrEqual(30);

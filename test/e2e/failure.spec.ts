@@ -56,10 +56,10 @@ test('the edge-rule city shows where it broke and that it spread', async ({ page
   const errors = collectErrors(page);
   await start(page, 'edge-rule');
 
-  await jumpTo(page, 200);
+  await jumpTo(page, 30);
   await running(page, () => expect.poll(async () => (await stats(page)).dots, { timeout: 8_000 }).toBeGreaterThan(0));
-  // the rules update goes out at tick 240; the calm picture must come from before it
-  expect(await tickNow(page)).toBeLessThan(240);
+  // the orders deploy goes out at tick 68 and the rules update at 80; the calm picture must come from before both
+  expect(await tickNow(page)).toBeLessThan(68);
   const calm = await stats(page);
   expect(calm.failedDots).toBe(0);
   expect(calm.retryDots).toBe(0);
@@ -69,7 +69,16 @@ test('the edge-rule city shows where it broke and that it spread', async ({ page
   expect(calm.nodes.edge!.glow).toBe(0);
   expect(calm.nodes.edge!.queue).toBe(0);
   expect(calm.nodes.filter!.crane).toBe(false);
+  expect(calm.nodes.orders!.crane).toBe(false);
   expect(calm.smoke).toBe(0);
+
+  // early in the fault two buildings carry a crane, the one that broke the city and the one that did not
+  await jumpTo(page, 150);
+  await expect.poll(async () => (await stats(page)).nodes.filter!.crane).toBe(true);
+  const early = await stats(page);
+  expect(early.nodes.orders!.crane).toBe(true);
+  expect(early.nodes.edge!.crane).toBe(false);
+  expect(early.nodes.orders!.tint[1]).toBeGreaterThan(early.nodes.orders!.tint[0]);
 
   await jumpTo(page, 320);
   await running(page, async () => {
@@ -94,8 +103,7 @@ test('the edge-rule city shows where it broke and that it spread', async ({ page
   // the red spreads upstream to the gate; downstream stays calm
   expect(bad.nodes.gate!.tint[0]).toBeGreaterThan(bad.nodes.gate!.tint[1]);
   expect(bad.nodes.web!.tint[1]).toBeGreaterThan(bad.nodes.web!.tint[0]);
-  expect(bad.nodes.filter!.crane).toBe(true);
-  expect(bad.nodes.edge!.crane).toBe(false);
+  expect(bad.nodes.orders!.tint[1]).toBeGreaterThan(bad.nodes.orders!.tint[0]);
   await running(page, () => expect.poll(async () => (await stats(page)).smoke, { timeout: 15_000 }).toBeGreaterThan(0));
 
   expect(errors).toEqual([]);

@@ -46,7 +46,7 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
   // the title, with the city behind it
   await expect(page.getByRole('heading', { level: 1, name: 'Downtown' })).toBeFocused();
   await expect(page.getByText('The city is your production system.')).toBeVisible();
-  await expect(page.getByText(/five to ten minutes, no\s+signup/i)).toBeVisible();
+  await expect(page.getByText(/two to six minutes, no\s+signup/i)).toBeVisible();
   await expect(page.getByTestId('board')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
@@ -73,15 +73,15 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
 
   // win the case through the hook's inputs
   await page.evaluate(() => window.__downtown!.setAutoDebrief(true));
-  await jumpTo(page, 250);
+  await jumpTo(page, 90);
   await page.evaluate(() => window.__downtown!.state().update('investigating'));
-  await jumpTo(page, 300);
+  await jumpTo(page, 140);
   await page.evaluate(() => window.__downtown!.state().observe('graph:edge.saturation'));
-  await jumpTo(page, 360);
+  await jumpTo(page, 200);
   await page.evaluate(() => window.__downtown!.state().observe('changes'));
-  await jumpTo(page, 480);
+  await jumpTo(page, 320);
   await page.evaluate(() => window.__downtown!.state().act('filter_off'));
-  await jumpTo(page, 490);
+  await jumpTo(page, 330);
   await page.evaluate(() => window.__downtown!.state().update('cause_found'));
   await jumpTo(page, 1200);
   await expect.poll(() => page.evaluate(() => window.__downtown!.state().snap!.status)).toBe('won');
@@ -99,7 +99,8 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
   const total = Number(await page.locator('.score-big').evaluate((el) => el.firstChild!.textContent));
   expect(total).toBeGreaterThan(50);
   const timeline = page.getByRole('list').filter({ hasText: 'The city recovered' });
-  await expect(timeline.getByRole('listitem').first()).toContainText('04:00');
+  // the first change of the day, the orders deploy at tick 68
+  await expect(timeline.getByRole('listitem').first()).toContainText('01:08');
   await expect(timeline).toContainText('You started: Switch the filter off everywhere');
   const source = page.getByRole('link', { name: /Cloudflare/ });
   await expect(source).toHaveAttribute('rel', 'noopener noreferrer');

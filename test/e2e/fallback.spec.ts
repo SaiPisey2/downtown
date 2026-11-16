@@ -115,7 +115,8 @@ test('?flat=1 asks for the flat board even where 3D works', async ({ page }) => 
   await expect(board.getByRole('button')).toHaveCount(9);
   // roads are drawn under the tiles, one per edge, wider where the traffic is heavier
   await expect(board.locator('.flat-road')).toHaveCount(10);
-  await jumpTo(page, 100);
+  // a quiet afternoon, before the first deploy at tick 68
+  await jumpTo(page, 50);
   const width = (id: string) => board.locator(`.flat-road[data-edge="${id}"] line`).evaluate((l) => Number(l.getAttribute('stroke-width')));
   expect(await width('gate>edge')).toBeGreaterThan((await width('cache>db')) + 2);
 

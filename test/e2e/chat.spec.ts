@@ -53,10 +53,10 @@ test('questions for a teammate, status updates for the stakeholder', async ({ pa
   const team = hud.getByRole('button', { name: /^team/i });
   await expect(team).toHaveAttribute('aria-pressed', 'false');
 
-  // the stakeholder's question arrives at tick 300, previewed while the chat is closed
-  await jumpTo(page, 299);
+  // the stakeholder's question arrives at tick 140, previewed while the chat is closed
+  await jumpTo(page, 139);
   await expect(page.getByRole('status').filter({ hasText: ATTACK })).toHaveCount(0);
-  await jumpTo(page, 300);
+  await jumpTo(page, 140);
   const preview = page.getByRole('status').filter({ hasText: ATTACK });
   await expect(preview).toBeVisible();
   await expect(preview).toContainText('Ruth');
@@ -101,13 +101,13 @@ test('questions for a teammate, status updates for the stakeholder', async ({ pa
   await press(page, chat, HONEST);
   await expect(ruthLog.getByRole('listitem').last()).toContainText(HONEST);
   await expect.poll(async () => (await runLog(page)).filter((e) => e.type === 'update').map((e) => e.type === 'update' && e.id)).toEqual(['investigating']);
-  await jumpTo(page, 301);
+  await jumpTo(page, 141);
   await expect(ruthLog.getByRole('listitem').last()).toContainText(ACK);
 
-  // that update covered the first window (242-361); the second (362-481) passes in silence: one nudge
-  await jumpTo(page, 400);
+  // that update covered the first window (82-201); the second (202-321) passes in silence: one nudge
+  await jumpTo(page, 240);
   await expect(ruthLog.getByText(NUDGE)).toHaveCount(0);
-  await jumpTo(page, 490);
+  await jumpTo(page, 330);
   await expect(ruthLog.getByText(NUDGE)).toHaveCount(1);
   expect(errors).toEqual([]);
 });
