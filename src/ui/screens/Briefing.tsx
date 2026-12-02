@@ -3,6 +3,7 @@ import { MAIN_CASE, TUTORIAL_CASE, markTutorialDone } from '../../game/flow';
 import { useGame } from '../../game/store';
 import { Board } from '../../scene/Board';
 import '../theme.css';
+import { briefingEyebrow } from './briefingText';
 import { useScreenHeading } from './heading';
 
 const TEXT_SPACE = 680;
@@ -27,7 +28,7 @@ export function Briefing() {
       <Board backdrop insetLeft={TEXT_SPACE} />
       <div className="screen-shade" aria-hidden="true" />
       <main className="title-panel brief-panel" aria-labelledby="brief-h">
-        <p className="eyebrow">{tutorial ? 'Tutorial · about 3 minutes' : 'Your case · most take 2 to 6 minutes'}</p>
+        <p className="eyebrow">{briefingEyebrow(tutorial)}</p>
         <h1 id="brief-h" ref={heading} tabIndex={-1} className="brief-title">
           {c.title}
         </h1>
