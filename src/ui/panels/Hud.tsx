@@ -1,8 +1,7 @@
 import { cases, impactLevel } from '../../cases';
 import { activeAiSettings, useLiveSettings } from '../../cast/settings';
 import { useGame } from '../../game/store';
-import { clock } from '../logs';
-import { duration } from '../metrics';
+import { clock, span, spokenClock } from '../../cases/time';
 import { useUi } from '../uiStore';
 import { ClockIcon } from './BuildingPanel';
 import { HealthIcon } from './HealthIcon';
@@ -45,7 +44,7 @@ function Impact({ failed, limit }: { failed: number; limit: number }) {
   );
 }
 
-/** The bar across the top: case, simulated clock, impact, pending actions and the main controls. */
+/** The bar across the top: case, elapsed real time, impact, pending actions and the main controls. */
 export function Hud() {
   const caseId = useGame((s) => s.caseId);
   const snap = useGame((s) => s.snap);
@@ -80,14 +79,11 @@ export function Hud() {
         </div>
       </div>
 
-      {/* a timer: named, and not read out on every tick (its live region is off) */}
-      <div className="hud-clock" role="timer" aria-label="Simulated time">
+      {/* a timer: real time since the run began, named in words, and not read out every second (its live region is off) */}
+      <div className="hud-clock" role="timer" aria-label={`Elapsed ${spokenClock(c, snap.tick)}`}>
         <ClockIcon />
-        <span>
-          <span className="hud-k">Elapsed</span> <strong className="num">{clock(snap.tick)}</strong>
-        </span>
-        <span>
-          <span className="hud-k">Left</span> <strong className="num">{clock(c.maxTicks - snap.tick)}</strong>
+        <span aria-hidden="true">
+          <span className="hud-k">Elapsed</span> <strong className="num">{clock(c, snap.tick)}</strong>
         </span>
       </div>
 
@@ -174,7 +170,7 @@ export function Hud() {
               <span className="spinner" aria-hidden="true" />
               {c.actions.find((a) => a.id === p.actionId)?.label ?? p.actionId}
               <span className="chip-sep" aria-hidden="true">·</span>
-              lands in {duration(p.landsAt - snap.tick)}
+              lands in {span(c, p.landsAt - snap.tick)}
             </li>
           ))}
         </ul>
@@ -226,11 +222,12 @@ function PlayIcon() {
 export function EndBanner() {
   const snap = useGame((s) => s.snap);
   const lost = useGame((s) => s.log.find((e) => e.type === 'lost'));
-  if (!snap || snap.status === 'running') return null;
+  const c = useGame((s) => (s.caseId ? cases[s.caseId] : undefined));
+  if (!snap || !c || snap.status === 'running') return null;
   const won = snap.status === 'won';
   const why =
-    won ? `The city is working normally again at ${clock(snap.tick)}.`
-    : lost?.type === 'lost' && lost.reason === 'clock' ? 'The clock ran out before the city recovered.'
+    won ? `The city is working normally again at ${clock(c, snap.tick)}.`
+    : lost?.type === 'lost' && lost.reason === 'clock' ? `The ${span(c, c.maxTicks)} time limit ran out before the city recovered.`
     : 'Too many customers saw errors before the city recovered.';
   return (
     <div className="end-row">

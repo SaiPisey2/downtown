@@ -204,7 +204,10 @@ test('landmarks: one main per screen, a named city, a timer for the clock', asyn
   await expect(page.getByRole('banner')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Game controls' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('region', { name: 'City map of services. Use the building buttons to inspect.' })).toBeVisible();
-  await expect(page.getByRole('timer', { name: 'Simulated time' })).toContainText(/Elapsed/);
+  // real time since the start, named in words for a screen reader
+  const timer = page.getByRole('timer', { name: /^Elapsed \d+ minutes? \d+ seconds?$/ });
+  await expect(timer).toContainText(/Elapsed\s*\d+:\d\d/);
+  await expect(page.getByRole('banner')).not.toContainText(/Left/);
   await page.getByRole('banner').getByRole('button', { name: /^team/i }).click();
   await expect(page.getByRole('complementary', { name: /team chat/i }).getByRole('log')).toHaveAttribute('aria-live', 'polite');
   await page.getByRole('banner').getByRole('button', { name: /hint/i }).click();

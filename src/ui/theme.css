@@ -266,7 +266,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   color: var(--text-dim);
   font-size: 13px;
   white-space: nowrap;
@@ -370,20 +370,6 @@
 @media (max-width: 1400px) {
   .hud-mark {
     display: none;
-  }
-  /* the clock's labels stay for screen readers; dropping them here leaves the title spare
-     room at 1280 px whatever the system font's width */
-  .hud-k {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-@media (max-width: 1150px) {
-  .hud-clock {
-    gap: 8px;
   }
 }
 @media (max-width: 1020px) {

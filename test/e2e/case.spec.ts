@@ -137,10 +137,23 @@ test('at 1280 px the HUD shows the whole case title with an action on its way', 
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await startFromTitle(page);
-  await jumpTo(page, 100);
-  await page.evaluate(() => window.__downtown!.state().act('rollback_rules'));
+  await jumpTo(page, 240);
   const hud = page.getByRole('banner');
-  await expect(hud.getByRole('list', { name: /actions on their way/i }).getByText(/lands in/)).toBeVisible();
+  // the clock is real time: 240 ticks at four a second is one minute, labelled in sight and in words
+  const timer = hud.getByRole('timer', { name: 'Elapsed 1 minute 0 seconds' });
+  await expect(timer).toHaveText(/^\s*Elapsed\s*1:00\s*$/);
+  await expect(timer.getByText('Elapsed')).toBeVisible();
+  await page.evaluate(() => window.__downtown!.state().act('rollback_rules'));
+  // 300 ticks to land is 75 real seconds
+  await expect(hud.getByRole('list', { name: /actions on their way/i }).getByText(/lands in/)).toHaveText(/lands in 1 min 15 s$/);
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filter = page.getByRole('complementary', { name: /filter building/i });
+  await filter.getByRole('tab', { name: 'Actions' }).click();
+  await expect(filter.getByText('Takes 20 s to land', { exact: true })).toBeVisible();
+  await expect(filter.getByText('Takes 1 min 15 s to land', { exact: true })).toBeVisible();
+  await expect(filter.getByText(/In progress\. Lands in 1 min 15 s$/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(filter).toHaveCount(0);
   const title = hud.getByRole('heading', { level: 1 });
   await expect(title).toHaveText('The rule that ate the city');
   const fit = await title.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
