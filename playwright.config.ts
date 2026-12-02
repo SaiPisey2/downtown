@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: 'test/e2e',
   // one browser at a time: parallel workers time out creating contexts under software rendering
   workers: 1,
+  // the software renderer on a shared machine can stall for seconds; give assertions room
+  expect: { timeout: 10_000 },
   retries: 0,
   use: {
     baseURL: 'http://127.0.0.1:4173',

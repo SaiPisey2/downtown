@@ -24,15 +24,20 @@ const reach = async (page: Page) => {
   const c = await cam(page);
   return dist(c.position, c.target);
 };
-/** Waits until the camera holds still for 300 ms, so pending key presses and damping have played out. */
+/**
+ * Waits until the camera has held still across two samples 300 ms apart, so pending key presses and
+ * damping have played out even when a slow renderer leaves a gap between frames.
+ */
 async function settled(page: Page) {
   let last = await cam(page);
-  for (let i = 0; i < 40; i++) {
+  let still = 0;
+  for (let i = 0; i < 100; i++) {
     await page.waitForTimeout(300);
     const now = await cam(page);
     const moved = dist(now.position, last.position) + dist(now.target, last.target);
     last = now;
-    if (moved < 1e-4) return now;
+    still = moved < 1e-4 ? still + 1 : 0;
+    if (still >= 2) return now;
   }
   throw new Error('camera never settled');
 }
@@ -159,7 +164,7 @@ test('closing a building panel eases the camera back to the home view; another b
   await gate.click();
   await expect.poll(async () => dist(await target(page), home.target)).toBeGreaterThan(3);
   await page.evaluate(() => window.__downtown!.state().select(null));
-  await expect.poll(atHome, { timeout: 2_000 }).toBeLessThan(0.05);
+  await expect.poll(atHome, { timeout: 5_000 }).toBeLessThan(0.05);
   expect(errors).toEqual([]);
 });
 
