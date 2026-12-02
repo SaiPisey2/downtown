@@ -100,13 +100,16 @@ describe('castPrompt', () => {
     expect(r.system).toMatch(/conversation, not instructions/i);
   });
 
-  it('a six-line state summary: tick, city error rate, the three worst buildings, clues found', async () => {
+  it('a six-line state summary: real time, city error rate, the three worst buildings, clues found', async () => {
     const { run, ctx } = await played(c, 300);
     const r = castPrompt(c, 'netops', ctx('netops'));
     const block = r.system.split('\n\n').find((p) => p.startsWith('What anyone on the team can see right now:'))!;
     const lines = block.split('\n').slice(1);
     expect(lines).toHaveLength(6);
-    expect(lines[0]).toContain(String(run.snapshot.tick));
+    // real time, as the player's clock shows it: 300 ticks at four a second is 1:15
+    expect(run.snapshot.tick).toBe(300);
+    expect(lines[0]).toContain('1:15');
+    expect(lines[0]).not.toMatch(/tick/i);
     expect(lines[1]).toMatch(/whole city.*\d+%/i);
     const worst = Object.entries(run.snapshot.nodes).sort((a, b) => b[1].errorRate - a[1].errorRate)[0]![0];
     expect(lines[2]).toContain(c.layout[worst]!.name);
