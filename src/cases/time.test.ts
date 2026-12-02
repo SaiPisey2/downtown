@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cases } from '../cases';
+import { cases } from './index';
 import { clock, realSeconds, spokenClock, span } from './time';
 
 const four = { ticksPerSecond: 4 };
