@@ -54,6 +54,8 @@ Where the browser has no WebGL2, or when the address ends in `?flat=1`, the city
 
 A case is one YAML file. In brief:
 
+- Time in a case file is counted in ticks, the simulation's steps. A case plays `ticksPerSecond` ticks each real second (4 in both cases here), and everything the player sees is real time: an action with `delayTicks: 80` reads "Takes 20 s to land", and the clock reads 1:00 at tick 240. Write any duration in the case's text in real seconds too (ticks divided by `ticksPerSecond`); a test refuses figures of time it cannot check.
+
 - `nodes`, `edges` and `layout`: the services, the calls between them and where each building stands.
 - `timeline`: what happens and when — deploys, faults, messages from the boss.
 - `actions`: what the player can do on each building, how long it takes and what it changes.
