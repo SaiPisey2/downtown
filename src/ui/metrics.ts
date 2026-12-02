@@ -1,3 +1,5 @@
+import { perSecond } from '../cases/time';
+import type { Paced } from '../cases/time';
 import type { NodeView } from '../sim';
 
 export type Health = 'ok' | 'warn' | 'bad';
@@ -7,10 +9,12 @@ interface MetricMeta {
   unit: string;
   /** values are fractions shown as percentages, on a fixed 0..1 scale */
   fraction?: boolean;
+  /** values are counted per tick and shown per real second */
+  rate?: boolean;
   health(v: number): Health;
 }
 
-const rate = (label: string, health: (v: number) => Health = () => 'ok'): MetricMeta => ({ label, unit: 'rps', health });
+const rate = (label: string, health: (v: number) => Health = () => 'ok'): MetricMeta => ({ label, unit: 'rps', rate: true, health });
 
 export const METRICS: Record<keyof NodeView, MetricMeta> = {
   arrivals: rate('Requests in'),
@@ -25,9 +29,15 @@ export const METRICS: Record<keyof NodeView, MetricMeta> = {
 
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 
-/** The number part of a reading, without its unit. */
-export function formatValue(metric: keyof NodeView, v: number): string {
-  if (METRICS[metric].fraction) return whole.format(v * 100);
+/**
+ * The number part of a reading, without its unit. The simulation counts
+ * requests per tick; a rate is shown per real second, as its unit "rps" says.
+ * Health still reads the raw values.
+ */
+export function formatValue(c: Paced, metric: keyof NodeView, v: number): string {
+  const meta = METRICS[metric];
+  if (meta.fraction) return whole.format(v * 100);
+  if (meta.rate) return whole.format(perSecond(c, v));
   return whole.format(v);
 }
 

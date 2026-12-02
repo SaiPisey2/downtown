@@ -181,6 +181,23 @@ test('at 1280 px the HUD shows the whole case title with an action on its way', 
   expect(errors).toEqual([]);
 });
 
+test('graph readings are per real second: the edge\'s retries read four times the per-tick count', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = collectErrors(page);
+  await startFromTitle(page);
+  // well into the fault, when visitors retry against the full edge
+  await jumpTo(page, 400);
+  const perTick = await page.evaluate(() => window.__downtown!.state().snap!.nodes.edge!.retryArrivals);
+  expect(perTick).toBeGreaterThan(1);
+  const shown = new Intl.NumberFormat('en', { maximumFractionDigits: 0 }).format(perTick * 4);
+  await page.getByRole('button', { name: 'Edge', exact: true }).click();
+  const edge = page.getByRole('complementary', { name: /edge building/i });
+  // 120 readings, one a tick, at four ticks a second: the last 30 s
+  await expect(edge.getByRole('img', { name: `Retries in, last 30 s: ${shown} rps` })).toBeVisible();
+  await expect(edge.getByText('The last 30 s, 4 points a second.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('customer impact says when it is high and when it is critical, and the boss says so too', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);

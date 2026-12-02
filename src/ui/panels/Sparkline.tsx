@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import { span } from '../../cases/time';
+import type { Paced } from '../../cases/time';
 import type { NodeView } from '../../sim';
 import { METRICS, formatValue } from '../metrics';
 import type { Health } from '../metrics';
@@ -20,8 +22,16 @@ function paths(values: number[], max: number): { line: string; area: string } {
   return { line, area };
 }
 
-/** One graph row: name, a small chart of the last two minutes, and the value now with its unit. */
-export function Sparkline({ metric, values }: { metric: keyof NodeView; values: number[] }) {
+/** The graph's name for a screen reader: what it shows, the real time it spans (one value a tick), and the reading now. */
+export function sparkLabel(c: Paced, metric: keyof NodeView, values: number[]): string {
+  const meta = METRICS[metric];
+  const now = values.at(-1);
+  const reading = now === undefined ? 'no data yet' : `${formatValue(c, metric, now)} ${meta.unit}`;
+  return `${meta.label}, last ${span(c, values.length)}: ${reading}`;
+}
+
+/** One graph row: name, a small chart of the readings the graph keeps, and the value now with its unit. */
+export function Sparkline({ c, metric, values }: { c: Paced; metric: keyof NodeView; values: number[] }) {
   const meta = METRICS[metric];
   const gradient = useId();
   const now = values.at(-1);
@@ -29,14 +39,13 @@ export function Sparkline({ metric, values }: { metric: keyof NodeView; values: 
   const peak = Math.max(0, ...values);
   const max = meta.fraction ? 1 : peak > 0 ? peak * 1.15 : 1;
   const { line, area } = paths(values, max);
-  const reading = now === undefined ? 'no data yet' : `${formatValue(metric, now)} ${meta.unit}`;
   return (
     <div className={`graph graph-${health}`}>
       <div className="graph-name">{meta.label}</div>
       <svg
         className="spark"
         role="img"
-        aria-label={`${meta.label}, last ${values.length} s: ${reading}`}
+        aria-label={sparkLabel(c, metric, values)}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         width={W}
@@ -54,7 +63,7 @@ export function Sparkline({ metric, values }: { metric: keyof NodeView; values: 
       </svg>
       <div className="graph-value">
         {now !== undefined && <HealthIcon health={health} />}
-        <span className="num">{now === undefined ? '–' : formatValue(metric, now)}</span>
+        <span className="num">{now === undefined ? '–' : formatValue(c, metric, now)}</span>
         <span className="unit">{now === undefined ? '' : meta.unit}</span>
       </div>
     </div>

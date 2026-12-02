@@ -64,7 +64,7 @@ function Graphs({ c, node, observe }: { c: CaseFile; node: NodeId; observe: Look
   return (
     <div className="graphs">
       {metrics.map((m) => (
-        <Sparkline key={m} metric={m} values={history[`${node}.${m}`] ?? []} />
+        <Sparkline key={m} c={c} metric={m} values={history[`${node}.${m}`] ?? []} />
       ))}
       <p className="footnote">{graphNote(c)}</p>
     </div>
