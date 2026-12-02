@@ -48,7 +48,7 @@ describe('timeline', () => {
       { tick: 6, kind: 'clue', text: 'Clue found: nope' },
       { tick: 7, kind: 'action', text: 'You started: nope' },
       { tick: 8, kind: 'update', text: 'You told the boss: nope' },
-      { tick: 9, kind: 'lost', text: 'The clock ran out' },
+      { tick: 9, kind: 'lost', text: 'The time limit ran out' },
     ]);
     expect(timeline(c, [{ tick: 9, type: 'lost', reason: 'impact' }])).toEqual([
       { tick: 9, kind: 'lost', text: 'Too many customers saw errors' },

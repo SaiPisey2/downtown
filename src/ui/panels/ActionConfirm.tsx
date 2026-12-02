@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { cases } from '../../cases';
 import { useGame } from '../../game/store';
 import type { RejectReason } from '../../sim';
-import { duration } from '../metrics';
+import { span } from '../../cases/time';
 import { useUi } from '../uiStore';
 import { ClockIcon } from './BuildingPanel';
 import { HealthIcon } from './HealthIcon';
@@ -89,7 +89,7 @@ export function ActionConfirm() {
             <dt>
               <ClockIcon /> Time to land
             </dt>
-            <dd>{a.delayTicks === 0 ? 'Lands at once' : `Takes ${duration(a.delayTicks)} to land after you confirm`}</dd>
+            <dd>{a.delayTicks === 0 ? 'Lands at once' : `Takes ${span(c, a.delayTicks)} to land after you confirm`}</dd>
           </div>
           {a.risk && (
             <div>

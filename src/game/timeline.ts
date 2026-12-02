@@ -32,7 +32,7 @@ export function timeline(c: CaseFile, log: readonly GameEvent[]): TimelineEntry[
         at('hint', e.clueId === null ? 'You asked for a hint; there was nothing left to show' : 'You used a hint (−3 points)');
         break;
       case 'won': at('won', 'The city recovered'); break;
-      case 'lost': at('lost', e.reason === 'clock' ? 'The clock ran out' : 'Too many customers saw errors'); break;
+      case 'lost': at('lost', e.reason === 'clock' ? 'The time limit ran out' : 'Too many customers saw errors'); break;
       default: break;
     }
   }

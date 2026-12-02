@@ -6,7 +6,7 @@ import { useGame } from '../../game/store';
 import { timeline } from '../../game/timeline';
 import type { TimelineEntry } from '../../game/timeline';
 import { score as scoreRun } from '../../sim';
-import { clock } from '../logs';
+import { clock, span } from '../../cases/time';
 import { HealthIcon } from '../panels/HealthIcon';
 import { ResultCard, SCORE_PARTS, deductions, partLevel, signed, timeLine } from '../panels/ResultCard';
 import '../theme.css';
@@ -89,7 +89,7 @@ export function Debrief() {
   const why = won
     ? timeLine(c, s)
     : lost?.type === 'lost' && lost.reason === 'clock'
-      ? 'The clock ran out before the city recovered.'
+      ? `The ${span(c, c.maxTicks)} time limit ran out before the city recovered.`
       : 'Too many customers saw errors before the city recovered.';
   const leave = (then: () => void) => {
     clearHash();
@@ -181,7 +181,7 @@ export function Debrief() {
           <ol className="timeline">
             {items.map((t, i) => (
               <li key={i} className={`tl tl-${t.kind}`}>
-                <span className="tl-time num">{clock(t.tick)}</span>
+                <span className="tl-time num">{clock(c, t.tick)}</span>
                 <span className="tl-dot" aria-hidden="true" />
                 <span className="tl-kind">{KIND_WORD[t.kind]}</span>
                 <span className="tl-body">{t.text}</span>

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { cases } from '../../cases';
 import { useGame } from '../../game/store';
 import type { NodeId } from '../../sim';
-import { clock } from '../logs';
+import { clock } from '../../cases/time';
 
 /** Changes to the city, newest first; `only` limits them to one building. */
 export function ChangeList({ only, empty }: { only?: NodeId; empty: string }) {
@@ -10,16 +10,16 @@ export function ChangeList({ only, empty }: { only?: NodeId; empty: string }) {
   const changes = useGame((s) => s.snap?.changes);
   const c = caseId ? cases[caseId] : undefined;
   const list = (changes ?? []).filter((x) => !only || x.target === only).slice().reverse();
-  if (list.length === 0) return <p className="empty">{empty}</p>;
+  if (!c || list.length === 0) return <p className="empty">{empty}</p>;
   return (
     <ol className="changes">
       {list.map((x, i) => (
         <li key={`${x.tick}-${x.target}-${i}`} className="change">
-          <time className="change-time">{clock(x.tick)}</time>
+          <time className="change-time">{clock(c, x.tick)}</time>
           <div className="change-body">
             <div className="change-label">{x.label}</div>
             <div className="change-meta">
-              {!only && <span>{c?.layout[x.target]?.name ?? x.target}</span>}
+              {!only && <span>{c.layout[x.target]?.name ?? x.target}</span>}
               <span className={`tag ${x.byPlayer ? 'tag-you' : 'tag-deploy'}`}>{x.byPlayer ? 'Your action' : 'Deploy'}</span>
             </div>
           </div>
@@ -44,7 +44,7 @@ export function ChangeLog({ onClose }: { onClose(): void }) {
         <CloseButton label="Close change log" onClose={onClose} />
       </header>
       <div className="dock-body">
-        <p className="lede">Every deploy and every action that has landed, newest first. Times are simulated.</p>
+        <p className="lede">Every deploy and every action that has landed, newest first.</p>
         <ChangeList empty="Nothing has changed yet today." />
       </div>
     </aside>

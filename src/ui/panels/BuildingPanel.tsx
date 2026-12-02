@@ -5,7 +5,9 @@ import type { CaseFile } from '../../cases';
 import { useGame } from '../../game/store';
 import type { NodeId } from '../../sim';
 import { logLines } from '../logs';
-import { HEALTH_WORD, buildingHealth, duration } from '../metrics';
+import { HISTORY } from '../../game/loop';
+import { HEALTH_WORD, buildingHealth } from '../metrics';
+import { span } from '../../cases/time';
 import { useUi } from '../uiStore';
 import { ChangeList, CloseButton } from './ChangeLog';
 import { HealthIcon } from './HealthIcon';
@@ -33,6 +35,12 @@ type Look = (route: string) => void;
 /** The current tick, so a view on screen looks again as the city changes. */
 const useTick = () => useGame((s) => s.snap?.tick ?? 0);
 
+/** What a graph holds, in real time: its last HISTORY ticks, one point a tick. */
+export function graphNote(c: Pick<CaseFile, 'ticksPerSecond'>): string {
+  const n = c.ticksPerSecond;
+  return `The last ${span(c, HISTORY)}, ${n} point${n === 1 ? '' : 's'} a second.`;
+}
+
 function Graphs({ c, node, observe }: { c: CaseFile; node: NodeId; observe: Look }) {
   const history = useGame((s) => s.history);
   const running = useGame((s) => s.snap?.status === 'running' && !s.replaying);
@@ -58,7 +66,7 @@ function Graphs({ c, node, observe }: { c: CaseFile; node: NodeId; observe: Look
       {metrics.map((m) => (
         <Sparkline key={m} metric={m} values={history[`${node}.${m}`] ?? []} />
       ))}
-      <p className="footnote">Last two minutes of simulated time, one point a second.</p>
+      <p className="footnote">{graphNote(c)}</p>
     </div>
   );
 }
@@ -111,7 +119,7 @@ function Actions({ c, node }: { c: CaseFile; node: NodeId }) {
               {a.label}
             </button>
             <p className="action-meta">
-              <ClockIcon /> {a.delayTicks === 0 ? 'Lands at once' : `Takes ${duration(a.delayTicks)} to land`}
+              <ClockIcon /> {a.delayTicks === 0 ? 'Lands at once' : `Takes ${span(c, a.delayTicks)} to land`}
             </p>
             {a.risk && (
               <p className="action-risk">
@@ -120,7 +128,7 @@ function Actions({ c, node }: { c: CaseFile; node: NodeId }) {
             )}
             {p && (
               <p className="pending-line">
-                <span className="spinner" aria-hidden="true" /> In progress. Lands in {duration(p.landsAt - tick)}
+                <span className="spinner" aria-hidden="true" /> In progress. Lands in {span(c, p.landsAt - tick)}
               </p>
             )}
             {refusals[a.id] && (

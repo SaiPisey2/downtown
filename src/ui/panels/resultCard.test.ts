@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cases } from '../../cases';
 import type { Score } from '../../sim';
-import { SCORE_PARTS, deductionLine, deductions, shareUrl, signed } from './ResultCard';
+import { SCORE_PARTS, deductionLine, deductions, shareUrl, signed, timeLine } from './ResultCard';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -43,5 +44,18 @@ describe('deductionLine', () => {
   it('adds no note when the parts and deductions already equal the total', () => {
     expect(deductionLine({ ...lost, hints: 2, total: 9 })).toBe('2 hints used: −6');
     expect(deductionLine({ ...lost, hints: 0, total: 15 })).toBe('');
+  });
+});
+
+describe('timeLine', () => {
+  const c = cases['edge-rule']!;
+  const s = { total: 50, detect: 0, recover: 0, traffic: 0, harm: 15, updates: 0, shortcut: 0, hints: 0 };
+  it('says in real time how long after the trouble began the city recovered', () => {
+    // the trouble begins at tick 82; 539 ticks later at four a second is 134.75 s, shown as 2 min 15 s
+    expect(timeLine(c, { ...s, outcome: 'won', ticks: 621 })).toBe('Recovered 2 min 15 s after the trouble began');
+  });
+  it('says in real time how long the city lasted', () => {
+    // 2121 ticks is 530.25 s
+    expect(timeLine(c, { ...s, outcome: 'lost', ticks: 2121 })).toBe('The city went down after 8 min 51 s');
   });
 });

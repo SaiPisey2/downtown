@@ -43,12 +43,3 @@ export const HEALTH_WORD: Record<Health, string> = { ok: 'Healthy', warn: 'Strai
 
 /** The short status word a building's tile shows on the flat board. */
 export const STATUS_WORD: Record<Health, 'ok' | 'strained' | 'failing'> = { ok: 'ok', warn: 'strained', bad: 'failing' };
-
-/** A span of simulated seconds in plain words: "10 s", "1 min 30 s", "5 min". */
-export function duration(secs: number): string {
-  const t = Math.max(0, Math.ceil(secs));
-  if (t < 60) return `${t} s`;
-  const m = Math.floor(t / 60);
-  const s = t % 60;
-  return s ? `${m} min ${s} s` : `${m} min`;
-}

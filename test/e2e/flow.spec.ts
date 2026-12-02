@@ -99,8 +99,11 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
   const total = Number(await page.locator('.score-big').evaluate((el) => el.firstChild!.textContent));
   expect(total).toBeGreaterThan(50);
   const timeline = page.getByRole('list').filter({ hasText: 'The city recovered' });
-  // the first change of the day, the orders deploy at tick 68
-  await expect(timeline.getByRole('listitem').first()).toContainText('01:08');
+  // the first change of the day, the orders deploy at tick 68: 17 real seconds in at four ticks a second
+  await expect(timeline.getByRole('listitem').first()).toContainText('0:17');
+  // won at tick 521, 439 ticks after the trouble began at 82: 2:10 into the run, 109.75 real seconds after the trouble
+  await expect(timeline.getByRole('listitem').filter({ hasText: 'The city recovered' })).toContainText('2:10');
+  await expect(page.getByText('Recovered 1 min 50 s after the trouble began')).toBeVisible();
   await expect(timeline).toContainText('You started: Switch the filter off everywhere');
   const source = page.getByRole('link', { name: /Cloudflare/ });
   await expect(source).toHaveAttribute('rel', 'noopener noreferrer');

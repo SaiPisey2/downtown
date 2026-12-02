@@ -5,7 +5,7 @@ import { MAX_LINK, encodeRun } from '../../game/share';
 import { faultTick } from '../../game/timeline';
 import { HINT_COST } from '../../sim';
 import type { PlayerInput, Score } from '../../sim';
-import { duration } from '../metrics';
+import { span } from '../../cases/time';
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -69,8 +69,8 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sa
 
 /** One line of the time it took, for the card and the debrief. */
 export function timeLine(c: CaseFile, s: Score): string {
-  if (s.outcome === 'won') return `Recovered ${duration(Math.max(0, s.ticks - faultTick(c)))} after the trouble began`;
-  return `The city went down after ${duration(s.ticks)}`;
+  if (s.outcome === 'won') return `Recovered ${span(c, s.ticks - faultTick(c))} after the trouble began`;
+  return `The city went down after ${span(c, s.ticks)}`;
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

@@ -3,7 +3,8 @@ import type { Run, Snapshot } from '../sim';
 import { REPLAY_SPEED } from './flow';
 import { feedReplay, offerTick, useGame, view } from './store';
 
-const HISTORY = 120;
+/** Readings a graph keeps per metric, one a tick. */
+export const HISTORY = 120;
 const MAX_REAL_MS = 250;
 const EPS = 1e-9;
 

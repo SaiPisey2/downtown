@@ -5,7 +5,7 @@ import type { CaseFile } from '../../cases';
 import type { ChatLine } from '../../cast';
 import { activeAiSettings, useLiveSettings } from '../../cast/settings';
 import { MAX_SAY, useGame } from '../../game/store';
-import { clock } from '../logs';
+import { clock } from '../../cases/time';
 import { useUi } from '../uiStore';
 import { CloseButton } from './ChangeLog';
 
@@ -34,7 +34,7 @@ function Avatar({ m, i, size = 'md' }: { m: Member; i: number; size?: 'sm' | 'md
 }
 
 /** One thread, newest at the bottom, kept scrolled to the end as lines arrive. */
-function Thread({ m, lines }: { m: Member; lines: ChatLine[] }) {
+function Thread({ c, m, lines }: { c: CaseFile; m: Member; lines: ChatLine[] }) {
   const box = useRef<HTMLDivElement>(null);
   const last = lines.at(-1);
   useLayoutEffect(() => {
@@ -63,7 +63,7 @@ function Thread({ m, lines }: { m: Member; lines: ChatLine[] }) {
           return (
             <li key={l.id} className={`msg ${mine ? 'msg-you' : 'msg-them'}`}>
               <span className="msg-meta">
-                {mine ? 'You' : m.name} · <time>{clock(l.tick)}</time>
+                {mine ? 'You' : m.name} · <time>{clock(c, l.tick)}</time>
               </span>
               <p className="msg-text">
                 {l.text}
@@ -256,7 +256,7 @@ export function ChatDock({ onClose }: { onClose(): void }) {
           <strong>{m.name}</strong> · {job(m)}
         </span>
       </p>
-      <Thread m={m} lines={lines} />
+      <Thread c={c} m={m} lines={lines} />
       <Replies c={c} m={m} lines={lines} ended={ended} />
     </aside>
   );

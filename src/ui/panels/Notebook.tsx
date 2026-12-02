@@ -1,6 +1,6 @@
 import { cases } from '../../cases';
 import { useGame } from '../../game/store';
-import { clock } from '../logs';
+import { clock } from '../../cases/time';
 import { CloseButton } from './ChangeLog';
 
 /**
@@ -14,6 +14,7 @@ export function Notebook({ onClose }: { onClose(): void }) {
   const found = log.flatMap((e) => (e.type === 'clue' ? [e] : []));
   const hints = log.flatMap((e) => (e.type === 'hint' && e.clueId !== null ? [{ tick: e.tick, clueId: e.clueId }] : []));
   const clueText = (id: string) => c?.clues.find((x) => x.id === id)?.text ?? id;
+  if (!c) return null;
   return (
     <aside className="dock" aria-label="Notebook">
       <header className="dock-head">
@@ -32,7 +33,7 @@ export function Notebook({ onClose }: { onClose(): void }) {
           <ol className="notes">
             {found.map((e) => (
               <li key={e.clueId} className="note">
-                <time>{clock(e.tick)}</time>
+                <time>{clock(c, e.tick)}</time>
                 <p>{clueText(e.clueId)}</p>
               </li>
             ))}
@@ -46,7 +47,7 @@ export function Notebook({ onClose }: { onClose(): void }) {
             <ol className="notes" aria-labelledby="notebook-hints">
               {hints.map((h) => (
                 <li key={`${h.tick}:${h.clueId}`} className="note note-hint">
-                  <time>{clock(h.tick)}</time>
+                  <time>{clock(c, h.tick)}</time>
                   <p>{clueText(h.clueId)}</p>
                 </li>
               ))}

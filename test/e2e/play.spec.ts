@@ -69,7 +69,8 @@ test('the tutorial is played to a win from the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Roll back the shop');
-  await expect(dialog).toContainText(/takes \d+ s/i);
+  // ten ticks at four a second: 2.5 real seconds, rounded up
+  await expect(dialog).toContainText('Takes 3 s to land after you confirm');
   await press(page, 'Confirm');
   await expect(dialog).toHaveCount(0);
   // focus is back on the button that opened the dialog
