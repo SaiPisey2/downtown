@@ -183,7 +183,7 @@ clues:
     text: Traffic volume is normal and comes from the usual places. This does not look like an attack.
   - id: orders_fine
     route: graph:orders.errorRate
-    # only once the fault shows, so there is a usual day to compare with (orders gets 400 a second on one)
+    # only once the fault shows, so there is a usual day to compare with (orders gets 400 a tick on one, 1,600 rps on its graph)
     when:
       all:
         - { metric: edge.saturation, op: ">", value: 0.95 }
@@ -214,7 +214,7 @@ clues:
     text: The orders deploy only changed some wording on the order page. It does not touch how orders are handled.
   - id: db_quiet
     route: ask:devlead:db
-    # the database gets 1,000 a second on a usual day
+    # the database gets 1,000 a tick on a usual day, 4,000 rps on its graph
     when:
       all:
         - { metric: edge.saturation, op: ">", value: 0.95 }
