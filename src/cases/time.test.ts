@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cases } from './index';
-import { clock, realSeconds, spokenClock, span } from './time';
+import { clock, elapsedBetween, perSecond, realSeconds, spokenClock, span } from './time';
 
 const four = { ticksPerSecond: 4 };
 const ten = { ticksPerSecond: 10 };
@@ -15,6 +15,33 @@ describe('real time from ticks', () => {
   it('both cases run at four ticks a real second, as these tests assume', () => {
     expect(cases['edge-rule']!.ticksPerSecond).toBe(4);
     expect(cases['tutorial']!.ticksPerSecond).toBe(4);
+  });
+});
+
+describe('perSecond: a rate per tick as a rate per real second', () => {
+  it('multiplies by the case speed', () => {
+    expect(perSecond(four, 2000)).toBe(8000);
+    expect(perSecond(ten, 2.5)).toBe(25);
+    expect(perSecond(four, 0)).toBe(0);
+  });
+});
+
+describe('elapsedBetween: the span between two shown clock times', () => {
+  it('is the difference of the two clocks, each floored to the second', () => {
+    // 82 ticks shows 0:20 (20.5 s) and 521 shows 2:10 (130.25 s): 110 s apart on screen
+    expect(elapsedBetween(four, 82, 521)).toBe('1 min 50 s');
+    // 81 shows 0:20 (20.25 s) and 523 shows 2:10 (130.75 s): 110 s apart on screen,
+    // where rounding the raw 442 ticks (110.5 s) up would say 1 min 51 s
+    expect(elapsedBetween(four, 81, 523)).toBe('1 min 50 s');
+    expect(span(four, 523 - 81)).toBe('1 min 51 s');
+    // 3 shows 0:00 and 5 shows 0:01: one second apart on screen, though only 0.5 s passed
+    expect(elapsedBetween(four, 3, 5)).toBe('1 s');
+    // 4 shows 0:01 and 7 shows 0:01: no second apart on screen, though 0.75 s passed
+    expect(elapsedBetween(four, 4, 7)).toBe('0 s');
+    expect(span(four, 3)).toBe('1 s');
+  });
+  it('never goes below zero', () => {
+    expect(elapsedBetween(four, 100, 10)).toBe('0 s');
   });
 });
 

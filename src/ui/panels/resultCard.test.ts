@@ -54,8 +54,13 @@ describe('timeLine', () => {
     // the trouble begins at tick 82; 539 ticks later at four a second is 134.75 s, shown as 2 min 15 s
     expect(timeLine(c, { ...s, outcome: 'won', ticks: 621 })).toBe('Recovered 2 min 15 s after the trouble began');
   });
+  it('equals the difference of the two clock times the timeline shows, not a rounding of the raw span', () => {
+    // the trouble at tick 82 shows 0:20 and a win at 523 shows 2:10: 110 s apart on screen,
+    // though the raw 441 ticks (110.25 s) rounded up would say 1 min 51 s
+    expect(timeLine(c, { ...s, outcome: 'won', ticks: 523 })).toBe('Recovered 1 min 50 s after the trouble began');
+  });
   it('says in real time how long the city lasted', () => {
-    // 2121 ticks is 530.25 s
-    expect(timeLine(c, { ...s, outcome: 'lost', ticks: 2121 })).toBe('The city went down after 8 min 51 s');
+    // 2121 ticks is 530.25 s, which the clock shows as 8:50
+    expect(timeLine(c, { ...s, outcome: 'lost', ticks: 2121 })).toBe('The city went down after 8 min 50 s');
   });
 });

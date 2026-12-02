@@ -5,7 +5,7 @@ import { MAX_LINK, encodeRun } from '../../game/share';
 import { faultTick } from '../../game/timeline';
 import { HINT_COST } from '../../sim';
 import type { PlayerInput, Score } from '../../sim';
-import { span } from '../../cases/time';
+import { elapsedBetween } from '../../cases/time';
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -67,10 +67,10 @@ const C = {
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
 
-/** One line of the time it took, for the card and the debrief. */
+/** One line of the time it took, for the card and the debrief: the difference of the clock times the timeline shows. */
 export function timeLine(c: CaseFile, s: Score): string {
-  if (s.outcome === 'won') return `Recovered ${span(c, s.ticks - faultTick(c))} after the trouble began`;
-  return `The city went down after ${span(c, s.ticks)}`;
+  if (s.outcome === 'won') return `Recovered ${elapsedBetween(c, faultTick(c), s.ticks)} after the trouble began`;
+  return `The city went down after ${elapsedBetween(c, 0, s.ticks)}`;
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

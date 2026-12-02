@@ -14,6 +14,11 @@ export function realSeconds(c: Paced, ticks: number): number {
   return ticks / c.ticksPerSecond;
 }
 
+/** A rate per tick as a rate per real second: what a reading in "rps" means on screen. */
+export function perSecond(c: Paced, ratePerTick: number): number {
+  return ratePerTick * c.ticksPerSecond;
+}
+
 /** Whole real seconds since the run began, never below zero: the clock floors. */
 function wholeSeconds(c: Paced, ticks: number): number {
   return Math.max(0, Math.floor(realSeconds(c, ticks)));
@@ -39,9 +44,22 @@ export function spokenClock(c: Paced, ticks: number): string {
  * countdown reaches "1 s" before it lands.
  */
 export function span(c: Paced, ticks: number): string {
-  const t = Math.max(0, Math.ceil(realSeconds(c, ticks)));
+  return words(Math.max(0, Math.ceil(realSeconds(c, ticks))));
+}
+
+/** Whole seconds in plain words. */
+function words(t: number): string {
   if (t < 60) return `${t} s`;
   const m = Math.floor(t / 60);
   const s = t % 60;
   return s ? `${m} min ${s} s` : `${m} min`;
+}
+
+/**
+ * The span between two moments as the clock showed them: each floored to the
+ * second, then subtracted, so it always equals the difference of the two m:ss
+ * times on screen.
+ */
+export function elapsedBetween(c: Paced, fromTicks: number, toTicks: number): string {
+  return words(Math.max(0, wholeSeconds(c, toTicks) - wholeSeconds(c, fromTicks)));
 }
