@@ -145,6 +145,12 @@ test('at 1280 px the HUD shows the whole case title with an action on its way', 
   await expect(title).toHaveText('The rule that ate the city');
   const fit = await title.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+  // with room to spare: system fonts differ in width from one machine to the next
+  const spare = await page.evaluate(() => {
+    const right = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().right;
+    return document.querySelector('.hud-buttons')!.getBoundingClientRect().left - right('header.hud .impact');
+  });
+  expect(spare).toBeGreaterThanOrEqual(60);
   // every control is still on screen, and still named in full
   for (const name of [/^team/i, /pause|resume/i, /hint, costs 3 points/i, /home view/i, /change log/i, /notebook/i, /settings/i]) {
     const box = await hud.getByRole('button', { name }).boundingBox();
