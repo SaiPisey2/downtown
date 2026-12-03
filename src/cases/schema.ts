@@ -3,6 +3,12 @@ import type { Cond, CaseModel, NodeId, NodeView } from '../sim';
 
 export interface CaseFile extends CaseModel {
   source?: { url: string; publisher: string; date: string };
+  /**
+   * How the case is offered on the case-select screen: a one-line teaser that
+   * gives nothing away, and the real minutes most runs take, from the bot runs.
+   * A case without a card (the tutorial) is not listed there.
+   */
+  card?: { teaser: string; minutes: [number, number] };
   briefing: string;
   layout: Record<
     NodeId,
@@ -184,6 +190,7 @@ export const caseSchema = o({
     shortcutPenalty: nonNeg.optional(),
   }),
   source: o({ url: str, publisher: str, date: str }).optional(),
+  card: o({ teaser: z.string().min(1), minutes: z.tuple([posInt, posInt]) }).optional(),
   briefing: str,
   layout: z.record(
     str,

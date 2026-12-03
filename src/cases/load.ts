@@ -60,6 +60,7 @@ function check(c: CaseFile): string[] {
   };
 
   needNode(c.entry, 'entry');
+  if (c.card && c.card.minutes[0] > c.card.minutes[1]) issues.push(`card.minutes: ${c.card.minutes.join(' to ')} is not a range`);
   for (const id of nodeIds) if (!has(c.layout, id)) issues.push(`node "${id}" has no layout entry`);
   for (const id of Object.keys(c.layout)) needNode(id, 'layout');
   for (const id of Object.keys(c.signals.graphs)) needNode(id, 'signals.graphs');

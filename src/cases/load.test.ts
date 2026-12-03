@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { createRun } from '../sim';
-import { CaseError, STAKEHOLDER_LINES, answerFor, buildCases, cases, parseCase } from './index';
+import { CaseError, STAKEHOLDER_LINES, answerFor, buildCases, caseList, cases, parseCase } from './index';
 
 const text = readFileSync(new URL('./tutorial.yaml', import.meta.url), 'utf8');
 const PATH = 'tutorial.yaml';
@@ -262,6 +262,19 @@ describe('action risk notes', () => {
   });
   it('every action in every case says its risk', () => {
     for (const c of Object.values(cases)) for (const a of c.actions) expect(a.risk, `${c.id}/${a.id}`).toMatch(/\w/);
+  });
+});
+
+describe('case cards', () => {
+  it('accepts a card with a teaser and a range of minutes, and rejects a bad one', () => {
+    const c = parseCase(mutate((d) => (d.card = { teaser: 'A small shop.', minutes: [1, 2] })), PATH);
+    expect(c.card).toEqual({ teaser: 'A small shop.', minutes: [1, 2] });
+    expectFail((d) => (d.card = { teaser: 'A small shop.', minutes: [3, 2] }), 'card.minutes: 3 to 2 is not a range');
+    expectFail((d) => (d.card = { teaser: '', minutes: [1, 2] }), 'card.teaser');
+    expectFail((d) => (d.card = { teaser: 'A small shop.', minutes: [0.5, 2] }), 'card.minutes.0');
+  });
+  it('lists the cases with a card, the first case first, and not the tutorial', () => {
+    expect(caseList.map((c) => c.id)).toEqual(['edge-rule']);
   });
 });
 

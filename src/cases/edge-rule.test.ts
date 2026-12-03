@@ -141,6 +141,7 @@ describe('edge-rule case', () => {
       byTick([...KEY_CLUES, { at: FAULT + 900, do: 'act', arg: 'filter_off' }, ...honestUpdates(1700)]),
       [],
     ].map((s) => playScript(c, s).run.snapshot.tick / c.ticksPerSecond / 60);
+    expect(c.card?.minutes).toEqual([2, 6]);
     expect(Math.max(...runs)).toBeLessThanOrEqual(6);
     // the clean fix, the one the case is built around, takes a couple of minutes
     expect(runs[1]).toBeGreaterThanOrEqual(2);

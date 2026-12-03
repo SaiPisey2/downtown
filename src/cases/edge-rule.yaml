@@ -10,6 +10,9 @@ source:
   url: https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/
   publisher: Cloudflare
   date: "2019-07-02"
+card:
+  teaser: A busy city of web services, on what should be a quiet afternoon.
+  minutes: [2, 6]
 briefing: >-
   You are on call for a busy city of web services. Visitors come in through the
   gate, pass the edge, where every request is checked by the filter, and go on

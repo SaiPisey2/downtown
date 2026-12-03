@@ -25,3 +25,6 @@ export const cases: Record<string, CaseFile> = buildCases({
   'tutorial.yaml': tutorialYaml,
   'edge-rule.yaml': edgeRuleYaml,
 });
+
+/** The cases offered on the case-select screen, in the order they are listed: every case with a card, in file order. */
+export const caseList: CaseFile[] = Object.values(cases).filter((c) => c.card !== undefined);
