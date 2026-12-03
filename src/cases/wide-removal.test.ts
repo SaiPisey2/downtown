@@ -341,53 +341,100 @@ describe('wide-removal case', () => {
      * Plays the mistakes at their ticks while a player who knows the order plays
      * it from tick 120, and plays it again whenever a mistake undoes it: put the
      * servers back, restart the index in full once they are back, restart placement
-     * once the index is up. Keeps the error rate and whether the city is put right at every tick.
+     * once the index is up. Every mistake is really made: the player holds back a
+     * step the mistake is about to start, and a mistake that finds its action
+     * already on the way is made as soon as it is free. Keeps the error rate,
+     * whether the city is put right, and each mistake's fate.
      */
     const play = (mistakes: Act[], model = c) => {
       const run = createRun(model);
       const err: number[] = [];
       const right: boolean[] = [];
       const todo = [...mistakes].sort((a, b) => a.at - b.at);
+      const made: Act[] = [];
+      const refused: string[] = [];
       const pending = (id: string) => run.snapshot.pending.some((p) => p.actionId === id);
+      const comingUp = (id: string, t: number) => todo.some((m) => m.id === id && m.at <= t + delay(id));
       while (run.snapshot.status === 'running') {
-        const s = run.snapshot;
-        while (todo.length && todo[0]!.at <= s.tick) run.act(todo.shift()!.id);
-        if (s.tick >= 120) {
+        const t = run.snapshot.tick;
+        for (const m of todo.filter((x) => x.at <= t)) {
+          const r = run.act(m.id);
+          if (r.ok) {
+            made.push({ at: t, id: m.id });
+            todo.splice(todo.indexOf(m), 1);
+          } else if (r.reason !== 'already_pending') {
+            refused.push(`${m.id} at ${t}: ${r.reason}`);
+            todo.splice(todo.indexOf(m), 1);
+          }
+        }
+        if (t >= 120) {
           const f = run.snapshot.flags;
-          if (f.billing?.removed === true) {
-            if (!pending('restore_capacity')) run.act('restore_capacity');
-          } else if (f.index?.down === true) {
-            if (!pending('restart_index')) run.act('restart_index');
-          } else if (f.placement?.down === true && !pending('restart_placement')) run.act('restart_placement');
+          const step = (id: string) => {
+            if (!pending(id) && !comingUp(id, t)) run.act(id);
+          };
+          if (f.billing?.removed === true) step('restore_capacity');
+          else if (f.index?.down === true) step('restart_index');
+          else if (f.placement?.down === true) step('restart_placement');
         }
         run.step();
         err[run.snapshot.tick] = run.snapshot.impact.errorRate;
         const f = run.snapshot.flags;
         right[run.snapshot.tick] = f.billing?.removed !== true && f.index?.down !== true && f.placement?.down !== true;
       }
-      return { run, err, right };
+      return { run, err, right, made, refused, unmade: todo.map((m) => `${m.id} due at ${m.at}`) };
     };
 
     const singles = ['rerun_removal', 'restart_storage', 'restart_console', 'restart_index', 'restart_placement', 'restart_index_fast', 'scale_launcher'];
-    const pairs: [string, string][] = [
-      ['rerun_removal', 'restart_storage'],
-      ['restart_index', 'restart_placement'],
-      ['restart_console', 'rerun_removal'],
+    /** each a list of [action, ticks after the first one lands] */
+    const combos: [string, [string, number][]][] = [
+      ['the command again, then the front door', [['rerun_removal', 0], ['restart_storage', 30]]],
+      ['the index before the servers, then placement', [['restart_index', 0], ['restart_placement', 30]]],
+      ['the console, then the command again', [['restart_console', 0], ['rerun_removal', 30]]],
+      ['the command again twice', [['rerun_removal', 0], ['rerun_removal', 60]]],
+      ['the command again three times', [['rerun_removal', 0], ['rerun_removal', 60], ['rerun_removal', 120]]],
+      ['the fast and the full restart both started', [['restart_index_fast', 0], ['restart_index', 0]]],
+      ['placement again and again', [['restart_placement', 0], ['restart_placement', 90], ['restart_placement', 180]]],
+      ['the front door twice', [['restart_storage', 0], ['restart_storage', 60]]],
     ];
-    /** landing from just after the fault, through the whole clean sequence (won at about 750), to well after it */
-    const LANDINGS = Array.from({ length: 60 }, (_, i) => 95 + i * 15);
+    /** landing from just after the fault, through the whole clean sequence (put right at 630, won at about 750) */
+    const LANDINGS = Array.from({ length: 44 }, (_, i) => 95 + i * 15);
+    /** the last tick a mistake may be due and still come before the clean run's win */
+    const LAST_DUE = 725;
     const sweep: { label: string; acts: Act[] }[] = [];
     const issue = (id: string, land: number): Act => ({ at: Math.max(FAULT, land - delay(id)), id });
     for (const land of LANDINGS) {
       for (const id of singles) sweep.push({ label: `${id} landing at ${land}`, acts: [issue(id, land)] });
-      for (const [a, b] of pairs) sweep.push({ label: `${a} then ${b}, landing at ${land} and ${land + 30}`, acts: [issue(a, land), issue(b, land + 30)] });
+      for (const [name, parts] of combos) {
+        const acts = parts.map(([id, after]) => issue(id, land + after));
+        // a combination is swept only while all of it comes before the earliest win (put right at 630, held to about 750)
+        if (acts.every((a) => a.at <= LAST_DUE)) sweep.push({ label: `${name}, from ${land}`, acts });
+      }
     }
 
-    it('the order played around every mistake still wins', () => {
-      const lost = sweep.filter(({ acts }) => play(acts).run.snapshot.status !== 'won').map((x) => x.label);
-      expect(lost).toEqual([]);
-      expect(sweep.length).toBe(LANDINGS.length * (singles.length + pairs.length));
-    }, 60_000);
+    it('the order played around every mistake still wins, and every mistake is really made', () => {
+      const bad: string[] = [];
+      for (const { label, acts } of sweep) {
+        const { run, made, refused, unmade } = play(acts);
+        if (run.snapshot.status !== 'won') bad.push(`${label}: ${run.snapshot.status}`);
+        if (made.length !== acts.length) bad.push(`${label}: made ${made.length} of ${acts.length}; refused ${refused.join(', ')}; never made ${unmade.join(', ')}`);
+      }
+      expect(bad).toEqual([]);
+      expect(sweep.length).toBeGreaterThan(LANDINGS.length * (singles.length + combos.length) - 40);
+      for (const [name] of combos) expect(sweep.filter((x) => x.label.startsWith(`${name},`)).length, name).toBeGreaterThan(30);
+    }, 120_000);
+
+    it('the command run again after full recovery is answered by the order again, and still won', () => {
+      // put right at 630; the command lands at 700, before the win at about 750
+      const { run, made } = play([issue('rerun_removal', 700)]);
+      expect(made).toHaveLength(1);
+      const placed = run.log.filter((e) => e.type === 'action_landed' && e.actionId === 'restart_placement').map((e) => e.tick);
+      const rerun = run.log.find((e) => e.type === 'action_landed' && e.actionId === 'rerun_removal')!.tick;
+      expect(placed[0]).toBeLessThan(rerun);
+      // the whole order played again after it
+      expect(placed.at(-1)).toBeGreaterThan(rerun);
+      expect(run.log.filter((e) => e.type === 'action_landed' && e.actionId === 'restart_index').length).toBe(2);
+      expect(run.snapshot.status).toBe('won');
+    });
 
     /** the last tick a harmful effect with a time limit is still on, from the log */
     const quietFrom = (log: readonly GameEvent[]): number => {
