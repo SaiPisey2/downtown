@@ -1636,6 +1636,54 @@
   font-size: 13px;
 }
 
+.select-panel {
+  width: min(560px, calc(100vw - 48px));
+}
+.cases {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px !important;
+}
+.case-card {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.case-card:focus-within {
+  border-color: var(--line-strong);
+}
+.case-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.case-card-title {
+  font-size: 18px;
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.case-card-teaser {
+  margin-top: 4px !important;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.case-card-length {
+  margin-top: 6px !important;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+.case-card .btn {
+  flex: none;
+}
+.select-links {
+  margin-top: 18px;
+}
+
 .screen-debrief {
   overflow-y: auto;
   background:

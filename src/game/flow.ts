@@ -1,5 +1,7 @@
-/** The case the title screen shows and "Play" leads to. */
-export const MAIN_CASE = 'edge-rule';
+import { caseList } from '../cases';
+
+/** The case the title screen shows running behind it: the first case in the list. */
+export const TITLE_CASE = caseList[0]!.id;
 /** The case a first visit plays before the main one. */
 export const TUTORIAL_CASE = 'tutorial';
 /** How long the end banner stays before the debrief opens by itself. */

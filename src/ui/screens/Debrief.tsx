@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { cases } from '../../cases';
 import { liveCharacters } from '../../cast';
-import { MAIN_CASE, TUTORIAL_CASE } from '../../game/flow';
+import { TUTORIAL_CASE } from '../../game/flow';
 import { useGame } from '../../game/store';
 import { timeline } from '../../game/timeline';
 import type { TimelineEntry } from '../../game/timeline';
@@ -85,7 +85,7 @@ export function Debrief() {
   const won = s.outcome === 'won';
   const off = deductions(s);
   const partsSum = SCORE_PARTS.reduce((a, p) => a + s[p.key], 0);
-  const { start, brief, showTitle } = useGame.getState();
+  const { start, brief, choose, showTitle } = useGame.getState();
   const lost = run.log.find((e) => e.type === 'lost');
   const why = won
     ? timeLine(c, s)
@@ -218,17 +218,22 @@ export function Debrief() {
             </button>
           ) : c.id === TUTORIAL_CASE ? (
             <>
-              <button type="button" className="btn" onClick={() => brief(MAIN_CASE)}>
-                Play the real case
+              <button type="button" className="btn" onClick={() => choose()}>
+                Choose a case
               </button>
               <button type="button" className="btn" onClick={() => start(c.id)}>
                 Play again
               </button>
             </>
           ) : (
-            <button type="button" className="btn" onClick={() => start(c.id)}>
-              Play again
-            </button>
+            <>
+              <button type="button" className="btn" onClick={() => start(c.id)}>
+                Play again
+              </button>
+              <button type="button" className="btn" onClick={() => leave(() => choose())}>
+                Other cases
+              </button>
+            </>
           )}
           <button type="button" className="btn btn-quiet" onClick={() => leave(() => showTitle())}>
             Back to title

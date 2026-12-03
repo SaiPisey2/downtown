@@ -4,7 +4,7 @@ import { cleanText, makeCast, scriptedCast } from '../cast';
 import type { Cast, CastHooks, ChatLine } from '../cast';
 import { createRun, findableClues } from '../sim';
 import type { GameEvent, NodeId, PlayerInput, Run, Snapshot } from '../sim';
-import { MAIN_CASE, TUTORIAL_CASE, markTutorialDone } from './flow';
+import { TITLE_CASE, TUTORIAL_CASE, markTutorialDone } from './flow';
 import { sharedInputs } from './share';
 import type { SharedRun } from './share';
 
@@ -16,7 +16,7 @@ export interface TitleNotice {
 }
 
 export interface GameState {
-  screen: 'title' | 'briefing' | 'play' | 'debrief';
+  screen: 'title' | 'select' | 'briefing' | 'play' | 'debrief';
   caseId: string | null;
   /** the run on screen is a shared run being rebuilt; every player control is off */
   replaying: boolean;
@@ -47,8 +47,10 @@ export interface GameState {
   /** the reviewer's comments on the finished run, as they arrive; never part of the score */
   reviewText: string;
   reviewState: 'idle' | 'streaming' | 'done' | 'failed';
-  /** The title screen, with the main case running healthy behind it. */
+  /** The title screen, with the first case running healthy behind it. */
   showTitle(notice?: TitleNotice): void;
+  /** The case-select screen, with the first case running healthy behind it. */
+  choose(): void;
   /** The briefing for a case, with that case running healthy behind it. */
   brief(caseId: string): void;
   start(caseId: string, seed?: number): void;
@@ -277,8 +279,13 @@ export const useGame = create<GameState>()((set, get) => ({
 
   showTitle(notice) {
     dropCast();
-    const snap = healthy(MAIN_CASE);
-    set({ ...NO_RUN, screen: 'title', caseId: MAIN_CASE, snap, notice: notice ?? null });
+    const snap = healthy(TITLE_CASE);
+    set({ ...NO_RUN, screen: 'title', caseId: TITLE_CASE, snap, notice: notice ?? null });
+  },
+  choose() {
+    dropCast();
+    const snap = healthy(TITLE_CASE);
+    set({ ...NO_RUN, screen: 'select', caseId: TITLE_CASE, snap, notice: null });
   },
   brief(caseId) {
     dropCast();

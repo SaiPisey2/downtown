@@ -46,7 +46,7 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
   // the title, with the city behind it
   await expect(page.getByRole('heading', { level: 1, name: 'Downtown' })).toBeFocused();
   await expect(page.getByText('The city is your production system.')).toBeVisible();
-  await expect(page.getByText(/most cases take two to\s+six minutes\. No signup/i)).toBeVisible();
+  await expect(page.getByText(/most cases take two to\s+seven minutes\. No signup/i)).toBeVisible();
   await expect(page.getByTestId('board')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
@@ -62,6 +62,10 @@ test('title, tutorial skipped, briefing, a won run, its debrief, and a share lin
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'The slow shop' })).toBeFocused();
   await page.getByRole('button', { name: 'Skip tutorial' }).click();
+  // skipping the tutorial leads to the list of cases; the first is the first case
+  await expect(page.getByRole('heading', { level: 1, name: 'Choose a case' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Start The rule that ate the city' }).click();
   const briefing = page.getByRole('heading', { level: 1, name: 'The rule that ate the city' });
   await expect(briefing).toBeFocused();
   await expect(page.getByText('Inspect buildings')).toBeVisible();
@@ -200,14 +204,19 @@ test('bad replay links land on the title with a plain notice and no console erro
   expect(errors).toEqual([]);
 });
 
-test('after the tutorial is skipped, Play goes straight to the case; Tutorial still opens it', async ({ page }) => {
+test('after the tutorial is skipped, Play goes straight to the cases; Tutorial still opens it', async ({ page }) => {
   await page.goto('/?test=1');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('button', { name: 'Skip tutorial' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Choose a case' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start The rule that ate the city' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'The rule that ate the city' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Skip tutorial' })).toHaveCount(0);
+  // a case's briefing goes back to the list, the list to the title
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Choose a case' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Tutorial' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'The slow shop' })).toBeVisible();
@@ -225,8 +234,9 @@ test('a browser that blocks sessionStorage still plays', async ({ page }) => {
   await page.goto('/?test=1');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('button', { name: 'Skip tutorial' }).click();
+  await page.getByRole('button', { name: 'Start The rule that ate the city' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'The rule that ate the city' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByRole('banner')).toBeVisible();
   expect(errors).toEqual([]);
 });

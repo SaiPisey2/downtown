@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAIN_CASE, TUTORIAL_CASE, tutorialDone } from '../../game/flow';
+import { TUTORIAL_CASE, tutorialDone } from '../../game/flow';
 import { useGame } from '../../game/store';
 import { Board } from '../../scene/Board';
 import { GearIcon } from '../panels/Hud';
@@ -10,13 +10,13 @@ import { clearHash, useScreenHeading } from './heading';
 /** Room the title text takes on the left; the city is centred in the rest. */
 const TEXT_SPACE = 680;
 
-/** The way in: the name, what the game is, Play and Tutorial, over the main case running quietly. */
+/** The way in: the name, what the game is, Play and Tutorial, over the first case running quietly. */
 export function Title() {
   const heading = useScreenHeading();
   const notice = useGame((s) => s.notice);
   const [settings, setSettings] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
-  const { brief } = useGame.getState();
+  const { brief, choose } = useGame.getState();
 
   const closeSettings = () => {
     setSettings(false);
@@ -52,7 +52,7 @@ export function Title() {
         <p className="title-text">
           Every building is a service and every car is a request. Something is about to go wrong. Look inside the
           buildings, ask your team what they see, fix it, and keep your boss told as you go. Most cases take two to
-          six minutes. No signup, and based on a real outage.
+          seven minutes. No signup, and each case is based on a real outage.
         </p>
         {notice && (
           <div className="notice" role="alert">
@@ -65,7 +65,17 @@ export function Title() {
           </div>
         )}
         <div className="title-buttons">
-          <button type="button" className="btn btn-primary btn-big" onClick={() => go(tutorialDone() ? MAIN_CASE : TUTORIAL_CASE)}>
+          <button
+            type="button"
+            className="btn btn-primary btn-big"
+            onClick={() => {
+              // the first time in this tab, the tutorial; after it is done or skipped, the list of cases
+              if (tutorialDone()) {
+                clearHash();
+                choose();
+              } else go(TUTORIAL_CASE);
+            }}
+          >
             Play
           </button>
           <button type="button" className="btn btn-big" onClick={() => go(TUTORIAL_CASE)}>

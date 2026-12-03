@@ -3,6 +3,7 @@ import { cases } from '../cases';
 import { decodeRun, sharedCaseId } from '../game/share';
 import { useGame } from '../game/store';
 import { Briefing } from './screens/Briefing';
+import { CaseSelect } from './screens/CaseSelect';
 import { DesktopOnly } from './screens/DesktopOnly';
 import { Debrief } from './screens/Debrief';
 import { Play } from './screens/Play';
@@ -66,6 +67,7 @@ export function App() {
       {narrow ? <DesktopOnly />
         : !caseId ? null
         : screen === 'play' ? <Play />
+        : screen === 'select' ? <CaseSelect />
         : screen === 'briefing' ? <Briefing key={caseId} />
         : screen === 'debrief' ? <Debrief />
         : <Title />}

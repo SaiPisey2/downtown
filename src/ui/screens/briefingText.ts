@@ -1,5 +1,14 @@
+import type { CaseFile } from '../../cases';
+
+/** How long most runs of a case take in real time, from its card: "most runs take 2 to 6 minutes". */
+export function typicalLength(card: NonNullable<CaseFile['card']>): string {
+  const [a, b] = card.minutes;
+  return a === b ? `most runs take about ${a} minute${a === 1 ? '' : 's'}` : `most runs take ${a} to ${b} minutes`;
+}
+
 /** The line above the briefing's title: what kind of case it is and about how long it takes in real time. */
-export function briefingEyebrow(tutorial: boolean): string {
-  // the tutorial stops at 2 min 30 s; most runs of the main case end between 2 and 6 minutes
-  return tutorial ? 'Tutorial · about 2 minutes' : 'Your case · most take 2 to 6 minutes';
+export function briefingEyebrow(c: Pick<CaseFile, 'card'>, tutorial: boolean): string {
+  // the tutorial stops at 2 min 30 s; a case's own figures come from its bot runs, on its card
+  if (tutorial || !c.card) return 'Tutorial · about 2 minutes';
+  return `Your case · ${typicalLength(c.card)}`;
 }

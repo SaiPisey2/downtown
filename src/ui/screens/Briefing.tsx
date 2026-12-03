@@ -1,5 +1,5 @@
 import { cases } from '../../cases';
-import { MAIN_CASE, TUTORIAL_CASE, markTutorialDone } from '../../game/flow';
+import { TUTORIAL_CASE, markTutorialDone } from '../../game/flow';
 import { useGame } from '../../game/store';
 import { Board } from '../../scene/Board';
 import '../theme.css';
@@ -21,14 +21,14 @@ export function Briefing() {
   const c = caseId ? cases[caseId] : undefined;
   if (!c) return null;
   const tutorial = c.id === TUTORIAL_CASE;
-  const { start, brief, showTitle } = useGame.getState();
+  const { start, choose, showTitle } = useGame.getState();
 
   return (
     <div className="play screen screen-briefing">
       <Board backdrop insetLeft={TEXT_SPACE} />
       <div className="screen-shade" aria-hidden="true" />
       <main className="title-panel brief-panel" aria-labelledby="brief-h">
-        <p className="eyebrow">{briefingEyebrow(tutorial)}</p>
+        <p className="eyebrow">{briefingEyebrow(c, tutorial)}</p>
         <h1 id="brief-h" ref={heading} tabIndex={-1} className="brief-title">
           {c.title}
         </h1>
@@ -57,13 +57,14 @@ export function Briefing() {
               className="btn btn-big"
               onClick={() => {
                 markTutorialDone();
-                brief(MAIN_CASE);
+                choose();
               }}
             >
               Skip tutorial
             </button>
           )}
-          <button type="button" className="btn btn-quiet" onClick={() => showTitle()}>
+          {/* a case's briefing goes back to the list it was picked from; the tutorial's to the title */}
+          <button type="button" className="btn btn-quiet" onClick={() => (tutorial ? showTitle() : choose())}>
             Back
           </button>
         </div>

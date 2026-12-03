@@ -21,12 +21,14 @@ function collectForeign(page: Page): string[] {
   return foreign;
 }
 
-/** Title, tutorial skipped, briefing, Start: the way a first-time player reaches the case. */
+/** Title, tutorial skipped, case select, briefing, Start: the way a first-time player reaches the case. */
 async function startFromTitle(page: Page): Promise<void> {
   await page.goto('/?test=1');
   await expect(page.getByRole('heading', { level: 1, name: 'Downtown' })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('button', { name: 'Skip tutorial' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Choose a case' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start The rule that ate the city' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'The rule that ate the city' })).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('banner')).toBeVisible();
