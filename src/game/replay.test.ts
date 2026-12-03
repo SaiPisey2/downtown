@@ -91,6 +91,32 @@ describe('watching a replay', () => {
     expect(g().run!.inputs).toHaveLength(1);
   });
 
+  it('watches a run of the second case to the same log, the failed action and its line included', () => {
+    const w = cases['wide-removal']!;
+    const { run: bot } = playScript(w, [
+      { at: 100, do: 'act', arg: 'restart_placement' },
+      { at: 120, do: 'act', arg: 'restore_capacity' },
+      { at: 145, do: 'act', arg: 'restart_index' },
+      { at: 560, do: 'act', arg: 'restart_placement' },
+    ]);
+    const r = decodeRun(encodeRun(w.id, w.version, w.seed, bot.inputs), cases);
+    if (!r.ok) throw new Error(r.reason);
+    g().watch(r.run);
+    expect(g()).toMatchObject({ screen: 'play', replaying: true, caseId: 'wide-removal' });
+    for (let i = 0; i < 10_000 && g().snap!.status === 'running'; i++) advance(250);
+    expect(g().run!.log).toEqual(bot.log);
+    expect(g().snap!.status).toBe('won');
+  });
+
+  it('the case list shows the first case behind it, with no run', () => {
+    g().choose();
+    expect(g()).toMatchObject({ screen: 'select', caseId: 'edge-rule', run: null, notice: null });
+    expect(g().snap!.impact.failed).toBe(0);
+    g().brief('wide-removal');
+    expect(g()).toMatchObject({ screen: 'briefing', caseId: 'wide-removal', run: null });
+    expect(g().snap!.tick).toBeLessThan(80);
+  });
+
   it('the title and the briefing show a healthy city with no run', () => {
     g().showTitle({ text: 'That replay link is not valid.' });
     expect(g()).toMatchObject({ screen: 'title', caseId: 'edge-rule', run: null, notice: { text: 'That replay link is not valid.' } });

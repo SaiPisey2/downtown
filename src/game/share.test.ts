@@ -100,6 +100,32 @@ describe('encodeRun / decodeRun', () => {
     expect(() => replay(c, r.run.s, sharedInputs(r.run))).not.toThrow();
   });
 
+  it('the second case: a run with an action that did not take encodes, decodes and replays to the same log and score', () => {
+    const w = cases['wide-removal']!;
+    const bot = playScript(w, [
+      { at: 90, do: 'update', arg: 'investigating' },
+      { at: 100, do: 'observe', arg: 'changes' },
+      { at: 110, do: 'act', arg: 'restart_placement' },
+      { at: 120, do: 'observe', arg: 'graph:index.errorRate' },
+      { at: 125, do: 'act', arg: 'restore_capacity' },
+      { at: 150, do: 'act', arg: 'restart_index' },
+      { at: 200, do: 'observe', arg: 'ask:mara:status' },
+      { at: 210, do: 'update', arg: 'cause_found' },
+      { at: 560, do: 'act', arg: 'restart_placement' },
+    ]);
+    expect(bot.score.outcome).toBe('won');
+    expect(bot.run.log.filter((e) => e.type === 'action_failed')).toHaveLength(1);
+    const data = encodeRun(w.id, w.version, w.seed, bot.run.inputs);
+    const r = decodeRun(data, cases);
+    expect(r).toMatchObject({ ok: true, run: { c: 'wide-removal', cv: 1, s: w.seed } });
+    if (!r.ok) return;
+    const again = replay(cases[r.run.c]!, r.run.s, sharedInputs(r.run));
+    expect(again.log).toEqual(bot.run.log);
+    expect(score(w, again.log, again.snapshot)).toEqual(bot.score);
+    // a link for a newer version of it is a case this version does not have
+    expect(decodeRun(encodeRun(w.id, w.version + 1, w.seed, []), cases)).toEqual({ ok: false, reason: 'unknown_case' });
+  });
+
   it('a replay of a decoded bot run reproduces the bot score', () => {
     const script: ScriptStep[] = [
       { at: 90, do: 'update', arg: 'investigating' },
