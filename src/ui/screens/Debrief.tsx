@@ -18,6 +18,7 @@ const KIND_WORD: Record<TimelineEntry['kind'], string> = {
   clue: 'Clue',
   action: 'Action',
   landed: 'Landed',
+  failed: 'Did not take',
   update: 'Update',
   hint: 'Hint',
   won: 'Recovered',

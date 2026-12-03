@@ -3,13 +3,13 @@ import type { GameEvent } from '../sim';
 
 export interface TimelineEntry {
   tick: number;
-  kind: 'fault' | 'deploy' | 'clue' | 'action' | 'landed' | 'update' | 'hint' | 'won' | 'lost';
+  kind: 'fault' | 'deploy' | 'clue' | 'action' | 'landed' | 'failed' | 'update' | 'hint' | 'won' | 'lost';
   text: string;
 }
 
 /**
  * The run told in plain words, oldest first: the fault, deploys, clues found,
- * actions taken and landed, status updates, hints, and how it ended. Messages
+ * actions taken, landed or not taken, status updates, hints, and how it ended. Messages
  * and refused actions are left out. Ids the case does not know are shown as they are.
  */
 export function timeline(c: CaseFile, log: readonly GameEvent[]): TimelineEntry[] {
@@ -23,6 +23,12 @@ export function timeline(c: CaseFile, log: readonly GameEvent[]): TimelineEntry[
       case 'clue': at('clue', `Clue found: ${c.clues.find((x) => x.id === e.clueId)?.text ?? e.clueId}`); break;
       case 'action': at('action', `You started: ${action(e.actionId)}`); break;
       case 'action_landed': at('landed', `Landed: ${action(e.actionId)}`); break;
+      case 'action_failed': {
+        const def = c.actions.find((a) => a.id === e.actionId);
+        const why = def?.failKey ? c.lines[def.failKey] : undefined;
+        at('failed', `Did not take: ${action(e.actionId)}${why ? `. ${why}` : ''}`);
+        break;
+      }
       case 'update': {
         const u = c.updates.find((x) => x.id === e.id);
         at('update', `You told the boss: ${u?.label ?? e.id}${u && !u.honest ? ' (not the whole truth)' : ''}`);

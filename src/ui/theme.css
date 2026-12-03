@@ -1798,6 +1798,7 @@
   color: var(--text-faint);
 }
 .tl-fault .tl-dot,
+.tl-failed .tl-dot,
 .tl-lost .tl-dot {
   background: var(--red);
 }

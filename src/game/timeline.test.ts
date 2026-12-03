@@ -55,6 +55,21 @@ describe('timeline', () => {
     ]);
   });
 
+  it('lists an action that did not take, with the line that says why', () => {
+    const w = cases['wide-removal']!;
+    const a = w.actions.find((x) => x.id === 'restart_placement')!;
+    expect(timeline(w, [
+      { tick: 100, type: 'action', actionId: 'restart_placement' },
+      { tick: 180, type: 'action_failed', actionId: 'restart_placement' },
+    ])).toEqual([
+      { tick: 100, kind: 'action', text: `You started: ${a.label}` },
+      { tick: 180, kind: 'failed', text: `Did not take: ${a.label}. ${w.lines.placement_failed}` },
+    ]);
+    expect(timeline(c, [{ tick: 1, type: 'action_failed', actionId: 'nope' }])).toEqual([
+      { tick: 1, kind: 'failed', text: 'Did not take: nope' },
+    ]);
+  });
+
   it('a real won run starts with the fault and ends with the recovery', () => {
     const { run } = playScript(c, [
       { at: 300, do: 'observe', arg: 'graph:edge.saturation' },

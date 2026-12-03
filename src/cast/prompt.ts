@@ -58,7 +58,7 @@ function summary(c: CaseFile, snap: Snapshot, found: number): string {
  * so no action's outcome reaches the model.
  */
 function turns(c: CaseFile, castId: string, chat: readonly ChatLine[]): ChatRequest['messages'] {
-  const outcomes = new Set(c.actions.flatMap((a) => (a.consequenceKey ? [c.lines[a.consequenceKey]] : [])));
+  const outcomes = new Set(c.actions.flatMap((a) => [a.consequenceKey, a.failKey].flatMap((k) => (k ? [c.lines[k]] : []))));
   const thread = chat
     .filter((l) => (l.from === castId || (l.from === 'you' && l.to === castId)) && l.text.trim() !== '' && !outcomes.has(l.text))
     .slice(-HISTORY)
@@ -81,6 +81,8 @@ function describe(c: CaseFile, e: GameEvent): string | null {
       return `${at} player took action "${c.actions.find((a) => a.id === e.actionId)?.label ?? e.actionId}"`;
     case 'action_landed':
       return `${at} action "${c.actions.find((a) => a.id === e.actionId)?.label ?? e.actionId}" took effect`;
+    case 'action_failed':
+      return `${at} action "${c.actions.find((a) => a.id === e.actionId)?.label ?? e.actionId}" did not take`;
     case 'clue':
       return `${at} player found clue: ${c.clues.find((x) => x.id === e.clueId)?.text ?? e.clueId}`;
     case 'update':

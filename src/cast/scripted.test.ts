@@ -52,6 +52,22 @@ describe('scripted cast', () => {
     expect(line).toMatchObject({ from: 'netops', tick: landed.tick });
   });
 
+  it('posts the line for an action that did not take, from the first teammate, when it fails', async () => {
+    const w = cases['wide-removal']!;
+    const run = createRun(w);
+    const cast = scriptedCast(w);
+    const state = { offered: 0 };
+    await drive(cast, run, 100, state);
+    // placement cannot start while the index is down
+    expect(run.act('restart_placement').ok).toBe(true);
+    const lines = await drive(cast, run, 100, state);
+    const failed = run.log.find((e) => e.type === 'action_failed')!;
+    expect(lines.filter((l) => l.text === w.lines.placement_failed)).toEqual([
+      expect.objectContaining({ from: 'owen', tick: failed.tick }),
+    ]);
+    expect(lines.some((l) => l.text === w.lines.restart_placement_done)).toBe(false);
+  });
+
   it('nudges once from the stakeholder when a whole window passes without an update', async () => {
     const run = createRun(c);
     const cast = scriptedCast(c);

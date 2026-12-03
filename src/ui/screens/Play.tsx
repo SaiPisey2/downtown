@@ -31,7 +31,7 @@ function resetUi(): void {
   if (first) ui.chatTo(first.id);
 }
 
-/** Turns new game events into toasts (clues found) and new chat lines into unread counts and previews. */
+/** Turns new game events into toasts (clues found, actions that did not take) and new chat lines into unread counts and previews. */
 function useEventToasts(): void {
   useEffect(() => {
     resetUi();
@@ -58,9 +58,17 @@ function useEventToasts(): void {
       const fresh = s.log.slice(seen);
       seen = s.log.length;
       if (!c) return;
-      const { toast } = useUi.getState();
+      const { toast, refuse } = useUi.getState();
       // what a landed action did is not toasted: it reaches the player as a teammate's chat line
       for (const e of fresh) {
+        if (e.type === 'action_failed') {
+          // the pending chip is gone: say plainly that it did not take, and why, here and under the action
+          const a = c.actions.find((x) => x.id === e.actionId);
+          const why = a?.failKey ? c.lines[a.failKey] : undefined;
+          toast('warn', 'Did not take:', `${a?.label ?? e.actionId}.${why ? ` ${why}` : ''}`);
+          refuse(e.actionId, `Did not take.${why ? ` ${why}` : ''}`);
+          continue;
+        }
         if (e.type !== 'clue') continue;
         const clue = c.clues.find((x) => x.id === e.clueId);
         if (clue) toast('clue', 'Clue found', clue.text);

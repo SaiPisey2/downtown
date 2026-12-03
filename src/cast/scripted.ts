@@ -24,7 +24,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * The cast as written in the case file: timeline messages, consequence lines
- * from the first teammate, a nudge from the stakeholder when a whole update
+ * (and the line for an action that did not take) from the first teammate, a nudge from the stakeholder when a whole update
  * window passes in silence, her escalations as customer impact first passes
  * each threshold, and the stored answers to each question.
  */
@@ -51,6 +51,8 @@ export function scriptedCast(c: CaseFile, opts: ScriptedOptions = {}): Cast {
           return line(e.tick, e.from, e.lineKey);
         case 'action_landed':
           return line(e.tick, teammate?.id, c.actions.find((a) => a.id === e.actionId)?.consequenceKey);
+        case 'action_failed':
+          return line(e.tick, teammate?.id, c.actions.find((a) => a.id === e.actionId)?.failKey);
         case 'fault':
           if (windowStart === null) windowStart = e.tick;
           return [];
