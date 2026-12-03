@@ -1,6 +1,6 @@
 # Downtown — the city is your production system
 
-Downtown is a browser game about being on call. A production system is drawn as a small city at night: visitors come in through the gate as streams of light, buildings are services, roads are the calls between them. Something breaks and the city starts to go dark. You look at graphs and logs, ask your teammates, keep your boss told, and pick the fix. Trouble starts within the first half minute, and most cases take two to six minutes. There is no account and no server; the whole game runs in your browser.
+Downtown is a browser game about being on call. A production system is drawn as a small city at night: visitors come in through the gate as streams of light, buildings are services, roads are the calls between them. Something breaks and the city starts to go dark. You look at graphs and logs, ask your teammates, keep your boss told, and pick the fix. Trouble starts within the first half minute, and most cases take two to seven minutes. There is no account and no server; the whole game runs in your browser.
 
 ![A case from start to fix: the edge turns red, clues are found, the filter is switched off and traffic comes back](assets/demo.gif)
 
@@ -20,6 +20,8 @@ then open the address it prints (http://127.0.0.1:5173).
 
 ## How a case plays
 
+The first time, Play opens a short tutorial, which you can skip; after that it opens the list of cases. Each card says how long most runs take, and Start opens that case's briefing.
+
 1. Inspect: click a building to see its graphs, logs and recent changes; the change log covers the whole city.
 2. Ask: each teammate has a few questions they can answer, and what they know changes as the incident unfolds.
 3. Act: actions sit on each building's Actions tab, say what they risk, and take time to land.
@@ -30,9 +32,12 @@ then open the address it prints (http://127.0.0.1:5173).
 | --- | --- |
 | ![The Edge building selected, its graphs showing saturation at 100 percent, and a clue found](assets/play.png) | ![The debrief: outcome, score in five parts, and the timeline of the run](assets/debrief.png) |
 
-## The first case
+## The cases
 
-"The rule that ate the city" retells Cloudflare's public write-up of its outage on 2 July 2019: <https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/>. It is told in this project's own words. The city, the people, the numbers and the layout are invented for play; only the shape of the story follows the real incident.
+- "The rule that ate the city" retells Cloudflare's public write-up of its outage on 2 July 2019: <https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/>. Find the change that broke the city and switch it off.
+- "The command that took too much" retells Amazon Web Services' public write-up of the storage disruption in its Northern Virginia region on 28 February 2017: <https://aws.amazon.com/message/41926/>. The cause shows within seconds; the puzzle is bringing storage back in the right order, through a long restart, without the shortcuts.
+
+Both are told in this project's own words. The cities, the people, the numbers and the layouts are invented for play; only the shape of each story follows the real incident.
 
 ## Live characters (optional)
 
@@ -58,10 +63,11 @@ A case is one YAML file. In brief:
 
 - `nodes`, `edges` and `layout`: the services, the calls between them and where each building stands.
 - `timeline`: what happens and when — deploys, faults, messages from the boss.
-- `actions`: what the player can do on each building, how long it takes and what it changes.
+- `actions`: what the player can do on each building, how long it takes and what it changes. An action can also have `failsWhen`, a condition, and `failKey`, a line: if the condition holds as the action lands (judged on the city as it stood the tick before, like every condition), it does not take. Nothing it would change is changed, the first teammate says the `failKey` line, the player sees "Did not take" and the action can be tried again.
 - `clues`: each fact the player can find, where it is found (a graph, a log, the change log or a question) and when it becomes true.
 - `cast`: teammates with their questions and answers (a question can answer differently while its clue is not yet true: `answerBefore`, with `answersBefore` for more than one earlier state), and the stakeholder, whose fixed lines (the nudge, the acknowledgements, the outcome and the two escalations, `impact_rising` and `impact_critical`) the loader checks for.
 - `updates`, `win`, `lose`, `scoring` and `debrief`: what the boss can be told, how the run ends and how it is scored and explained.
+- `card`: how the case is offered in the list of cases, a one-line `teaser` that gives nothing away and `minutes`, the range of real minutes most runs take. Measure it from the case's bot runs, and test it there; a case without a card (the tutorial) is not listed.
 
 The rule that keeps a case fair: every fact a character can reveal is a listed clue, and a question that tells a fact names the clue it reveals. The loader checks that clues and questions point at each other and refuses a case where they do not. `src/cases/tutorial.yaml` is the small example to start from.
 
