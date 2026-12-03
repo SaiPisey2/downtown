@@ -112,6 +112,21 @@ describe('edge-rule case', () => {
     expect(b.score.total).toBeGreaterThan(a.score.total);
   });
 
+  it('no order of the fast fix and the clean fix scores above the clean fix alone, with the same other inputs', () => {
+    const others = [...KEY_CLUES, ...honestUpdates(1700)];
+    const clean = playScript(c, byTick([...others, { at: FAULT + 100, do: 'act', arg: 'rollback_rules' }]));
+    const over: string[] = [];
+    for (let f = FAULT; f <= FAULT + 700; f += 20) {
+      for (const withClean of [false, true]) {
+        const acts: ScriptStep[] = [{ at: f, do: 'act', arg: 'filter_off' }];
+        if (withClean) acts.push({ at: FAULT + 100, do: 'act', arg: 'rollback_rules' });
+        const s = playScript(c, byTick([...others, ...acts])).score;
+        if (s.total > clean.score.total) over.push(`filter_off at ${f}${withClean ? ' with the rollback' : ''}: ${s.total}`);
+      }
+    }
+    expect(over).toEqual([]);
+  });
+
   it('a clean fix started 600 ticks after the fault still wins', () => {
     const { run, score } = playScript(c, byTick([...KEY_CLUES, { at: FAULT + 600, do: 'act', arg: 'rollback_rules' }, ...honestUpdates(1700)]));
     expect(run.snapshot.status).toBe('won');

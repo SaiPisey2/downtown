@@ -98,15 +98,58 @@ describe('score', () => {
       expect(plain.total).toBe(s.total + 8);
     });
 
-    it('no penalty when the clean fix also landed, or with no shortcut taken', () => {
-      // held long enough for the clean fix to land before the win
-      const both = play((r) => {
+    describe('the four orders of the clean fix and the shortcut', () => {
+      // held long enough for a slow clean fix to land before the win; the fault is at 10, the par 60, the clean fix takes 10
+      const held = testModel({ scoring, win: { ...testModel().win, holdTicks: 20 } });
+      const recoverWith = (s: Score, par: number) => Math.round(35 * Math.min(1, Math.max(0, 2 - (s.ticks - 10) / par)));
+      const clean = play((r) => r.act('rollback_rules'), held);
+      const shortcut = play((r) => r.act('quick_fix'), held);
+      // the fast fix lands at 12, the clean one at 21
+      const shortcutThenClean = play((r) => {
         r.act('rollback_rules');
         r.act('quick_fix');
-      }, testModel({ scoring, win: { ...testModel().win, holdTicks: 20 } }));
-      expect(both.outcome).toBe('won');
-      expect(both.shortcut).toBe(0);
-      expect(play((r) => r.act('rollback_rules')).shortcut).toBe(0);
+      }, held);
+      // the clean fix lands at 21, the fast fix after it, at 26
+      const cleanThenShortcut = play((r) => {
+        r.act('rollback_rules');
+        r.step(14);
+        r.act('quick_fix');
+      }, held);
+      const landedAt = (moves: (r: Run) => void, id: string) => {
+        const r = createRun(held);
+        r.step(11);
+        moves(r);
+        r.step(1000);
+        return r.log.find((e) => e.type === 'action_landed' && e.actionId === id)?.tick;
+      };
+
+      it('clean only: no penalty, and the clean fix\'s delay is added to the par', () => {
+        expect(clean.outcome).toBe('won');
+        expect(clean.shortcut).toBe(0);
+        expect(clean.recover).toBe(recoverWith(clean, 70));
+      });
+      it('shortcut only: the penalty, and the plain par', () => {
+        expect(shortcut.outcome).toBe('won');
+        expect(shortcut.shortcut).toBe(-8);
+        expect(shortcut.recover).toBe(recoverWith(shortcut, 60));
+      });
+      it('shortcut then clean: the risk was taken, so the penalty stays and the par is not extended', () => {
+        expect(landedAt((r) => { r.act('rollback_rules'); r.act('quick_fix'); }, 'quick_fix')).toBe(12);
+        expect(landedAt((r) => { r.act('rollback_rules'); r.act('quick_fix'); }, 'rollback_rules')).toBe(21);
+        expect(shortcutThenClean.outcome).toBe('won');
+        expect(shortcutThenClean.shortcut).toBe(-8);
+        expect(shortcutThenClean.recover).toBe(recoverWith(shortcutThenClean, 60));
+        expect(shortcutThenClean.total).toBeLessThanOrEqual(clean.total);
+      });
+      it('clean then shortcut: the clean fix was already in, so no penalty and the par is extended', () => {
+        expect(landedAt((r) => { r.act('rollback_rules'); r.step(14); r.act('quick_fix'); }, 'quick_fix')).toBe(26);
+        expect(cleanThenShortcut.outcome).toBe('won');
+        expect(cleanThenShortcut.shortcut).toBe(0);
+        expect(cleanThenShortcut.recover).toBe(recoverWith(cleanThenShortcut, 70));
+      });
+      it('no penalty with no shortcut taken', () => {
+        expect(play((r) => r.act('rollback_rules')).shortcut).toBe(0);
+      });
     });
 
     it('no penalty on a lost run', () => {

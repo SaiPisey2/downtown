@@ -31,6 +31,12 @@ const sequence = (start: number, restart: 'restart_index' | 'restart_index_fast'
 
 const CLEAN = byTick([...KEY_CLUES, ...sequence(120), ...honestUpdates(900)]);
 const SHORTCUT = byTick([...KEY_CLUES, ...sequence(120, 'restart_index_fast'), ...honestUpdates(900)]);
+/** the fast restart, then the full one started a moment later, and placement late enough that both land before the win */
+const SHORTCUT_THEN_CLEAN = byTick([
+  ...KEY_CLUES,
+  act(120, 'restore_capacity'), act(145, 'restart_index_fast'), act(146, 'restart_index'), act(470, 'restart_placement'),
+  ...honestUpdates(1700),
+]);
 /** placement first, while the index is still down: it does not take, and only then the right order */
 const EARLY_PLACEMENT = byTick([
   ...KEY_CLUES,
@@ -134,6 +140,34 @@ describe('wide-removal case', () => {
     expect(score.total).toBeGreaterThanOrEqual(78);
     expect(score.total).toBeLessThanOrEqual(86);
     expect(score.total).toBeLessThan(clean.score.total);
+  });
+
+  it('the fast restart then the full one: wins sooner but keeps the penalty and the plain par, below the clean run', () => {
+    const clean = playScript(c, CLEAN);
+    const { run, score } = playScript(c, SHORTCUT_THEN_CLEAN);
+    expect(run.snapshot.status).toBe('won');
+    expect(run.log.filter((e) => e.type === 'action_landed').map((e) => (e as { actionId: string }).actionId)).toEqual(
+      expect.arrayContaining(['restart_index_fast', 'restart_index']),
+    );
+    expect(score.shortcut).toBe(-12);
+    expect(score.total).toBeLessThan(clean.score.total);
+  });
+
+  it('no order of the fast restart and the full one scores above the clean run, with the same other inputs', () => {
+    const others = byTick([...KEY_CLUES, ...honestUpdates(1700)]);
+    const clean = playScript(c, byTick([...others, ...sequence(120)]));
+    const over: string[] = [];
+    for (let f = 120; f <= 700; f += 20) {
+      for (const full of [false, true]) {
+        for (const placementAt of [550, f + delay('restart_index_fast') + 5]) {
+          const acts = [act(120, 'restore_capacity'), act(f, 'restart_index_fast'), act(placementAt, 'restart_placement')];
+          if (full) acts.push(act(145, 'restart_index'));
+          const s = playScript(c, byTick([...others, ...acts])).score;
+          if (s.total > clean.score.total) over.push(`fast at ${f}${full ? ' with the full one' : ''}, placement at ${placementAt}: ${s.total}`);
+        }
+      }
+    }
+    expect(over).toEqual([]);
   });
 
   it('placement restarted while the index is down does not take, costs time, and the run still wins with a lower score', () => {

@@ -10,7 +10,7 @@ export interface Score {
   outcome: 'won' | 'lost';
   ticks: number;
   hints: number;
-  /** 0, or minus the penalty when a fast fix won and the clean fix never landed */
+  /** 0, or minus the penalty on a won run where a shortcut landed before the clean fix (or without it) */
   shortcut: number;
 }
 
@@ -32,13 +32,17 @@ export function score(model: CaseModel, log: readonly GameEvent[], final: Snapsh
     id === undefined ? undefined : log.find((e) => e.type === 'action_landed' && e.actionId === id);
   const { cleanFixAction, shortcutActions = [], shortcutPenalty = 0 } = model.scoring;
   const clean = landed(cleanFixAction);
-  // the clean fix is slow by nature: its own delay does not count against recovery
-  const cleanDelay = clean && won && clean.tick <= won.tick
+  const shortcuts = new Set(shortcutActions);
+  const fast = log.find((e) => e.type === 'action_landed' && shortcuts.has(e.actionId));
+  /** the clean fix was in before (or as) any shortcut landed: the shortcut's risk was never taken */
+  const cleanFirst = clean !== undefined && (fast === undefined || clean.tick <= fast.tick);
+  // the clean fix is slow by nature: its own delay does not count against recovery, unless a shortcut had already cut it short
+  const cleanDelay = cleanFirst && won && clean.tick <= won.tick
     ? model.actions.find((a) => a.id === cleanFixAction)?.delayTicks ?? 0
     : 0;
   const recover = won ? 35 * clamp01(2 - (won.tick - firstFault) / (recoverParTicks + cleanDelay)) : 0;
-  const shortcutTaken = shortcutActions.some((id) => landed(id) !== undefined);
-  const shortcut = won && shortcutTaken && !clean ? -Math.round(shortcutPenalty) : 0;
+  // a shortcut that landed before the clean fix took its risk, whatever came after it
+  const shortcut = won && fast !== undefined && !cleanFirst ? -Math.round(shortcutPenalty) : 0;
 
   const traffic = Math.max(0, 25 * (1 - final.impact.failed / model.lose.maxFailedRequests));
 

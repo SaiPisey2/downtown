@@ -126,11 +126,11 @@ export interface ScoringDef {
   detectParTicks: number;
   recoverParTicks: number;
   updateEveryTicks: number;
-  /** the fix that removes the cause; its own delay is added to the recovery par when it lands before the win */
+  /** the fix that removes the cause; its own delay is added to the recovery par when it lands before the win and before any shortcut */
   cleanFixAction?: string;
   /** fixes that bring the city back but leave the cause in place */
   shortcutActions?: string[];
-  /** taken off a won run where a shortcut landed and the clean fix never did */
+  /** taken off a won run where a shortcut landed and the clean fix had not landed before it */
   shortcutPenalty?: number;
 }
 
