@@ -467,17 +467,17 @@ debrief:
     A team member was looking into why the storage service's billing system was
     slow. Following an established playbook, they ran a command meant to take a
     small number of servers out of one subsystem. One input was entered wrong,
-    and the command removed a much larger set of servers. Those servers also
-    ran two other subsystems: the index, which keeps the metadata and location
-    of every stored object and is needed for every read, list, write and
-    delete; and placement, which allocates storage for new writes and needs the
+    and the command removed a larger set of servers than intended. Those
+    servers also supported two other subsystems: the index, which keeps the
+    metadata and location of every stored object and is needed for every
+    read, list, write and delete; and placement, which allocates storage for new writes and needs the
     index to be working. With that much capacity gone, both had to be restarted
     in full, and the storage service could not serve requests while they
     restarted. Neither had been completely restarted in the larger regions for
     many years, and the restart, with its safety checks on the metadata, took
-    longer than expected. Services that depend on the storage service failed
-    too, among them its own console, launches of new compute instances, and
-    functions.
+    longer than expected. Services that depend on the storage service were
+    affected too, among them its own console, launches of new compute
+    instances, and functions.
   realTeam: >-
     For the first part of the event the company could not update its own status
     dashboard, because the dashboard's admin console depended on the storage
