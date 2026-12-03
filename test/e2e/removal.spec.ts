@@ -143,6 +143,8 @@ test('the second case played to a win through the interface', async ({ page }) =
   await hud.getByRole('button', { name: /change log/i }).click();
   const changes = page.getByRole('complementary', { name: /change log/i });
   await expect(changes).toContainText("Owen ran the billing playbook's removal command");
+  // a command and the changes it made, not deploys
+  await expect(changes.locator('.tag-deploy')).toHaveText(['Change', 'Change', 'Command']);
   await expect(clueToast.filter({ hasText: /far more than the few billing servers/i })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(changes).toHaveCount(0);
@@ -196,6 +198,9 @@ test('the second case played to a win through the interface', async ({ page }) =
   await expect(source).toHaveAttribute('href', 'https://aws.amazon.com/message/41926/');
   await expect(source).toHaveText('Amazon Web Services’s write-up of the outage on 28 February 2017');
   await expect(page.getByText(/every number in this case are made\s+up/)).toBeVisible();
+  const timeline = page.getByRole('list').filter({ hasText: 'The city recovered' });
+  await expect(timeline.getByRole('listitem').first()).toContainText("Command: Owen ran the billing playbook's removal command");
+  await expect(timeline.getByText('Deploy', { exact: true })).toHaveCount(0);
 
   // Play again replays the same case; Other cases goes back to the list
   await page.getByRole('button', { name: 'Play again' }).click();

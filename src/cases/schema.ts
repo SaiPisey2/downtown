@@ -155,6 +155,7 @@ export const caseSchema = o({
       from: str.optional(),
       lineKey: str.optional(),
       when: cond.optional(),
+      tag: z.enum(['deploy', 'command', 'change']).optional(),
     }),
   ),
   actions: z.array(

@@ -265,6 +265,14 @@ describe('action risk notes', () => {
   });
 });
 
+describe('change tags', () => {
+  it('accepts a tag on a deploy, and refuses one elsewhere or of an unknown kind', () => {
+    expect(parseCase(mutate((d) => (d.timeline[0].tag = 'command')), PATH).timeline[0]!.tag).toBe('command');
+    expectFail((d) => (d.timeline[1].tag = 'command'), 'timeline[1] (modify at 12): only a deploy has a "tag"');
+    expectFail((d) => (d.timeline[0].tag = 'patch'), 'timeline.0.tag');
+  });
+});
+
 describe('shortcut wording', () => {
   it('accepts a name and a line for the shortcut, and refuses them without shortcut actions or empty', () => {
     const c = parseCase(mutate((d) => Object.assign(d.scoring, { shortcutActions: ['rollback'], shortcutName: 'Quick fix', shortcutSays: 'Something is left.' })), PATH);

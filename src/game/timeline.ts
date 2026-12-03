@@ -1,10 +1,23 @@
 import type { CaseFile } from '../cases';
-import type { GameEvent } from '../sim';
+import type { GameEvent, TimelineEvent } from '../sim';
+
+export type ChangeTag = NonNullable<TimelineEvent['tag']>;
+
+/** The word for a change the player did not make, as the change log, the Changes tab and the debrief show it. */
+export const TAG_WORD: Record<ChangeTag, string> = { deploy: 'Deploy', command: 'Command', change: 'Change' };
+
+/** What a change from the case's timeline is called: the tag of the deploy at that tick, on that building, with that label; 'deploy' when it has none. */
+export function changeTag(c: Pick<CaseFile, 'timeline'>, ch: { tick: number; target: string; label: string }): ChangeTag {
+  const ev = c.timeline.find((e) => e.kind === 'deploy' && e.at === ch.tick && e.target === ch.target && (e.label ?? '') === ch.label);
+  return ev?.tag ?? 'deploy';
+}
 
 export interface TimelineEntry {
   tick: number;
   kind: 'fault' | 'deploy' | 'clue' | 'action' | 'landed' | 'failed' | 'update' | 'hint' | 'won' | 'lost';
   text: string;
+  /** on a deploy: what the case calls it (a deploy, a command, a change) */
+  tag?: ChangeTag;
 }
 
 /**
@@ -18,7 +31,11 @@ export function timeline(c: CaseFile, log: readonly GameEvent[]): TimelineEntry[
   for (const e of log) {
     const at = (kind: TimelineEntry['kind'], text: string) => out.push({ tick: e.tick, kind, text });
     switch (e.type) {
-      case 'deploy': at('deploy', `Deploy: ${e.label}`); break;
+      case 'deploy': {
+        const tag = changeTag(c, { tick: e.tick, target: e.target, label: e.label });
+        out.push({ tick: e.tick, kind: 'deploy', text: `${TAG_WORD[tag]}: ${e.label}`, tag });
+        break;
+      }
       case 'fault': at('fault', `The fault begins: ${e.label}`); break;
       case 'clue': at('clue', `Clue found: ${c.clues.find((x) => x.id === e.clueId)?.text ?? e.clueId}`); break;
       case 'action': at('action', `You started: ${action(e.actionId)}`); break;

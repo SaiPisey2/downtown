@@ -62,6 +62,8 @@ export interface TimelineEvent {
   lineKey?: string;
   /** messages only: said only if this holds at its tick, otherwise skipped and not logged */
   when?: Cond;
+  /** deploys only, for the interface alone: what the change log and the debrief call it (default 'deploy'); the simulation ignores it */
+  tag?: 'deploy' | 'command' | 'change';
 }
 
 export interface ActionDef {

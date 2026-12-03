@@ -3,6 +3,7 @@ import { cases } from '../../cases';
 import { useGame } from '../../game/store';
 import type { NodeId } from '../../sim';
 import { clock } from '../../cases/time';
+import { TAG_WORD, changeTag } from '../../game/timeline';
 
 /** Changes to the city, newest first; `only` limits them to one building. */
 export function ChangeList({ only, empty }: { only?: NodeId; empty: string }) {
@@ -20,7 +21,7 @@ export function ChangeList({ only, empty }: { only?: NodeId; empty: string }) {
             <div className="change-label">{x.label}</div>
             <div className="change-meta">
               {!only && <span>{c.layout[x.target]?.name ?? x.target}</span>}
-              <span className={`tag ${x.byPlayer ? 'tag-you' : 'tag-deploy'}`}>{x.byPlayer ? 'Your action' : 'Deploy'}</span>
+              <span className={`tag ${x.byPlayer ? 'tag-you' : 'tag-deploy'}`}>{x.byPlayer ? 'Your action' : TAG_WORD[changeTag(c, x)]}</span>
             </div>
           </div>
         </li>
@@ -44,7 +45,7 @@ export function ChangeLog({ onClose }: { onClose(): void }) {
         <CloseButton label="Close change log" onClose={onClose} />
       </header>
       <div className="dock-body">
-        <p className="lede">Every deploy and every action that has landed, newest first.</p>
+        <p className="lede">Every change made to the city and every action of yours that has landed, newest first.</p>
         <ChangeList empty="Nothing has changed yet today." />
       </div>
     </aside>

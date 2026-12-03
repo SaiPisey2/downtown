@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { playScript } from '../../test/bot/bot';
 import { cases } from '../cases';
 import type { GameEvent } from '../sim';
-import { timeline } from './timeline';
+import { TAG_WORD, changeTag, timeline } from './timeline';
 
 const c = cases['edge-rule']!;
 
@@ -24,7 +24,7 @@ describe('timeline', () => {
     const clue = c.clues.find((x) => x.id === 'cpu_everywhere')!;
     const off = c.actions.find((a) => a.id === 'filter_off')!;
     expect(timeline(c, log)).toEqual([
-      { tick: 240, kind: 'deploy', text: 'Deploy: rules update 412' },
+      { tick: 240, kind: 'deploy', text: 'Deploy: rules update 412', tag: 'deploy' },
       { tick: 242, kind: 'fault', text: 'The fault begins: one rule in update 412 burns the edge CPU' },
       { tick: 250, kind: 'update', text: `You told the boss: ${c.updates[0]!.label}` },
       { tick: 301, kind: 'clue', text: `Clue found: ${clue.text}` },
@@ -53,6 +53,22 @@ describe('timeline', () => {
     expect(timeline(c, [{ tick: 9, type: 'lost', reason: 'impact' }])).toEqual([
       { tick: 9, kind: 'lost', text: 'Too many customers saw errors' },
     ]);
+  });
+
+  it('calls a change what the case calls it: a command or a change, a deploy by default', () => {
+    const w = cases['wide-removal']!;
+    const { run } = playScript(w, []);
+    const deploys = timeline(w, run.log).filter((t) => t.kind === 'deploy');
+    expect(deploys.map((t) => [t.tag, t.text])).toEqual([
+      ['command', "Command: Owen ran the billing playbook's removal command, meant for a few billing servers"],
+      ['change', 'Change: servers taken by the billing removal command'],
+      ['change', 'Change: servers taken by the billing removal command'],
+    ]);
+    expect(changeTag(w, run.snapshot.changes[0]!)).toBe('command');
+    // the first case is unchanged
+    const first = timeline(c, playScript(c, []).run.log).filter((t) => t.kind === 'deploy');
+    expect(first.map((t) => [t.tag, t.text])).toEqual([['deploy', 'Deploy: orders 7.3.1 (wording fixes)'], ['deploy', 'Deploy: rules update 412']]);
+    expect(TAG_WORD).toEqual({ deploy: 'Deploy', command: 'Command', change: 'Change' });
   });
 
   it('lists an action that did not take, with the line that says why', () => {

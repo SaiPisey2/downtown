@@ -3,7 +3,7 @@ import { cases } from '../../cases';
 import { liveCharacters } from '../../cast';
 import { TUTORIAL_CASE } from '../../game/flow';
 import { useGame } from '../../game/store';
-import { timeline } from '../../game/timeline';
+import { TAG_WORD, timeline } from '../../game/timeline';
 import type { TimelineEntry } from '../../game/timeline';
 import { score as scoreRun } from '../../sim';
 import { clock, span } from '../../cases/time';
@@ -184,7 +184,7 @@ export function Debrief() {
               <li key={i} className={`tl tl-${t.kind}`}>
                 <span className="tl-time num">{clock(c, t.tick)}</span>
                 <span className="tl-dot" aria-hidden="true" />
-                <span className="tl-kind">{KIND_WORD[t.kind]}</span>
+                <span className="tl-kind">{t.tag ? TAG_WORD[t.tag] : KIND_WORD[t.kind]}</span>
                 <span className="tl-body">{t.text}</span>
               </li>
             ))}

@@ -91,12 +91,13 @@ function check(c: CaseFile): string[] {
       if (ev.from === undefined || !castIds.includes(ev.from)) issues.push(`${w}: "from" must be a cast id, got "${ev.from ?? ''}"`);
       if (ev.lineKey === undefined) issues.push(`${w}: message needs a lineKey`);
       lineKey(ev.lineKey, w);
-      for (const k of ['target', 'modifier', 'label'] as const) {
+      for (const k of ['target', 'modifier', 'label', 'tag'] as const) {
         if (ev[k] !== undefined) issues.push(`${w}: a message has no "${k}"`);
       }
       return;
     }
     if (ev.when !== undefined) issues.push(`${w}: only a message has a "when"`);
+    if (ev.tag !== undefined && ev.kind !== 'deploy') issues.push(`${w}: only a deploy has a "tag"`);
     if (ev.target === undefined) issues.push(`${w}: needs a target`);
     else needNode(ev.target, w);
     if (ev.kind === 'modify' && !ev.modifier) issues.push(`${w}: modify needs a modifier`);

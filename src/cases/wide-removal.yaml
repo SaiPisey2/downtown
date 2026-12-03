@@ -49,18 +49,20 @@ timeline:
   - at: 80
     kind: deploy
     target: billing
+    tag: command
     label: Owen ran the billing playbook's removal command, meant for a few billing servers
     modifier: { target: billing, flags: { removed: true } }
   - at: 80
     kind: deploy
     target: placement
+    tag: change
     label: servers taken by the billing removal command
     modifier:
       target: placement
       flags: { down: true }
       mul: { capacityMul: 0.27 }
       while: { metric: placement.flag:down, op: "==", value: true }
-  - { at: 80, kind: deploy, target: index, label: servers taken by the billing removal command }
+  - { at: 80, kind: deploy, target: index, tag: change, label: servers taken by the billing removal command }
   - at: 80
     kind: modify
     target: index
