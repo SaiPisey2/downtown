@@ -83,7 +83,7 @@ export function Debrief() {
   if (!c || !run || !s) return null;
 
   const won = s.outcome === 'won';
-  const off = deductions(s);
+  const off = deductions(s, c.scoring);
   const partsSum = SCORE_PARTS.reduce((a, p) => a + s[p.key], 0);
   const { start, brief, choose, showTitle } = useGame.getState();
   const lost = run.log.find((e) => e.type === 'lost');

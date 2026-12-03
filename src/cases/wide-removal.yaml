@@ -262,6 +262,9 @@ scoring:
   cleanFixAction: restart_index
   shortcutActions: [restart_index_fast]
   shortcutPenalty: 12
+  # the fast restart leaves no cause in place: what it leaves is records nobody checked
+  shortcutName: Fast restart left the records unchecked
+  shortcutSays: The city came back, but the index skipped the checks on its records, so damage to them would go unnoticed
 
 signals:
   graphs:

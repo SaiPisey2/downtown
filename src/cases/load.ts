@@ -121,6 +121,9 @@ function check(c: CaseFile): string[] {
   const isAction = (id: string): boolean => c.actions.some((a) => a.id === id);
   const clean = c.scoring.cleanFixAction;
   if (clean !== undefined && !isAction(clean)) issues.push(`scoring.cleanFixAction: unknown action "${clean}"`);
+  if ((c.scoring.shortcutName !== undefined || c.scoring.shortcutSays !== undefined) && !c.scoring.shortcutActions?.length) {
+    issues.push('scoring: shortcutName and shortcutSays describe shortcutActions, and there are none');
+  }
   for (const id of c.scoring.shortcutActions ?? []) {
     if (!isAction(id)) issues.push(`scoring.shortcutActions: unknown action "${id}"`);
   }

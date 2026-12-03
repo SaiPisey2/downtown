@@ -132,6 +132,10 @@ export interface ScoringDef {
   shortcutActions?: string[];
   /** taken off a won run where a shortcut landed and the clean fix had not landed before it */
   shortcutPenalty?: number;
+  /** how the penalty is named on the debrief and the card, when the default ("Fast fix left a risk open") is not true for the case */
+  shortcutName?: string;
+  /** one plain line under it on the debrief: what the shortcut left behind */
+  shortcutSays?: string;
 }
 
 export interface Snapshot extends FlowState {

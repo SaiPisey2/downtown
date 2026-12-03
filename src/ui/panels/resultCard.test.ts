@@ -31,6 +31,16 @@ describe('deductions', () => {
     expect(deductions({ ...base, shortcut: 0, hints: 1 }).map((d) => d.name)).toEqual(['1 hint used']);
   });
 
+  it('names the shortcut in the case\'s own words when it has them, the first case keeping the default', () => {
+    const w = cases['wide-removal']!;
+    expect(deductions(base, w.scoring)).toEqual([{ name: 'Fast restart left the records unchecked', points: -8, says: w.scoring.shortcutSays }]);
+    expect(w.scoring.shortcutSays).toMatch(/skipped the checks on its records/);
+    expect(deductionLine(base, w.scoring)).toBe('Fast restart left the records unchecked: −8');
+    const e = cases['edge-rule']!;
+    expect(deductions(base, e.scoring)).toEqual([{ name: 'Fast fix left a risk open', points: -8, says: 'The city came back, but what caused the trouble is still in place' }]);
+    expect(deductionLine(base, e.scoring)).toBe('Fast fix left a risk open: −8');
+  });
+
   it('writes signed numbers with a real minus sign', () => {
     expect([signed(-8), signed(0), signed(3)]).toEqual(['−8', '0', '+3']);
   });

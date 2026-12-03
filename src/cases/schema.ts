@@ -188,6 +188,8 @@ export const caseSchema = o({
     cleanFixAction: str.optional(),
     shortcutActions: z.array(str).optional(),
     shortcutPenalty: nonNeg.optional(),
+    shortcutName: z.string().min(1).optional(),
+    shortcutSays: z.string().min(1).optional(),
   }),
   source: o({ url: str, publisher: str, date: str }).optional(),
   card: o({ teaser: z.string().min(1), minutes: z.tuple([posInt, posInt]) }).optional(),

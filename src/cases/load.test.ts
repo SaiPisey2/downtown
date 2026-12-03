@@ -265,6 +265,15 @@ describe('action risk notes', () => {
   });
 });
 
+describe('shortcut wording', () => {
+  it('accepts a name and a line for the shortcut, and refuses them without shortcut actions or empty', () => {
+    const c = parseCase(mutate((d) => Object.assign(d.scoring, { shortcutActions: ['rollback'], shortcutName: 'Quick fix', shortcutSays: 'Something is left.' })), PATH);
+    expect(c.scoring.shortcutName).toBe('Quick fix');
+    expectFail((d) => (d.scoring.shortcutName = 'Quick fix'), 'scoring: shortcutName and shortcutSays describe shortcutActions');
+    expectFail((d) => Object.assign(d.scoring, { shortcutActions: ['rollback'], shortcutSays: '' }), 'scoring.shortcutSays');
+  });
+});
+
 describe('case cards', () => {
   it('accepts a card with a teaser and a range of minutes, and rejects a bad one', () => {
     const c = parseCase(mutate((d) => (d.card = { teaser: 'A small shop.', minutes: [1, 2] })), PATH);

@@ -4,7 +4,7 @@ import type { CaseFile } from '../../cases';
 import { MAX_LINK, encodeRun } from '../../game/share';
 import { faultTick } from '../../game/timeline';
 import { HINT_COST } from '../../sim';
-import type { PlayerInput, Score } from '../../sim';
+import type { PlayerInput, Score, ScoringDef } from '../../sim';
 import { elapsedBetween } from '../../cases/time';
 
 export const CARD_W = 1200;
@@ -19,19 +19,26 @@ export const SCORE_PARTS = [
   { key: 'updates', name: 'Updates', max: 10, says: 'Keeping the boss informed, honestly' },
 ] as const satisfies readonly { key: keyof Score; name: string; max: number; says: string }[];
 
-/** What is taken off the five parts, in plain words: the fast fix that left a risk open, and hints. Empty when nothing is. */
-export function deductions(s: Score): { name: string; points: number; says?: string }[] {
+/** How the shortcut penalty reads when a case does not say: the fast fix left the cause in place. */
+export const SHORTCUT_NAME = 'Fast fix left a risk open';
+export const SHORTCUT_SAYS = 'The city came back, but what caused the trouble is still in place';
+
+/**
+ * What is taken off the five parts, in plain words: the shortcut, in the case's
+ * own words when it has them, and hints. Empty when nothing is.
+ */
+export function deductions(s: Score, scoring: Pick<ScoringDef, 'shortcutName' | 'shortcutSays'> = {}): { name: string; points: number; says?: string }[] {
   const out: { name: string; points: number; says?: string }[] = [];
   if (s.shortcut < 0) {
-    out.push({ name: 'Fast fix left a risk open', points: s.shortcut, says: 'The city came back, but what caused the trouble is still in place' });
+    out.push({ name: scoring.shortcutName ?? SHORTCUT_NAME, points: s.shortcut, says: scoring.shortcutSays ?? SHORTCUT_SAYS });
   }
   if (s.hints > 0) out.push({ name: `${s.hints} hint${s.hints === 1 ? '' : 's'} used`, points: -HINT_COST * s.hints });
   return out;
 }
 
 /** The deductions as one line for the card, with a note when the total was held at 0 rather than going negative. */
-export function deductionLine(s: Score): string {
-  const off = deductions(s);
+export function deductionLine(s: Score, scoring: Pick<ScoringDef, 'shortcutName' | 'shortcutSays'> = {}): string {
+  const off = deductions(s, scoring);
   if (off.length === 0) return '';
   const sum = SCORE_PARTS.reduce((a, p) => a + s[p.key], 0) + off.reduce((a, d) => a + d.points, 0);
   return off.map((d) => `${d.name}: ${signed(d.points)}`).join('  ·  ') + (sum < 0 ? ' (never below 0)' : '');
@@ -211,7 +218,7 @@ export function drawCard(canvas: HTMLCanvasElement, c: CaseFile, s: Score): void
   ctx.fillStyle = C.dim;
   ctx.fillText(timeLine(c, s), left, y + 44);
   // what came off the five parts, so they visibly add up to the total
-  const off = deductionLine(s);
+  const off = deductionLine(s, c.scoring);
   if (off) {
     ctx.fillStyle = C.faint;
     ctx.font = `500 18px ${FONT}`;
