@@ -265,6 +265,28 @@ describe('action risk notes', () => {
   });
 });
 
+describe('actions that can fail to take', () => {
+  const withFail = (d: Doc, over: Doc = {}) => {
+    d.actions[1].failsWhen = { metric: 'shop.flag:build', op: '==', value: 'v2' };
+    d.actions[1].failKey = 'restart_bad';
+    Object.assign(d.actions[1], over);
+  };
+  it('accepts failsWhen with a failKey line', () => {
+    const c = parseCase(mutate((d) => withFail(d)), PATH);
+    expect(c.actions[1]!.failsWhen).toEqual({ metric: 'shop.flag:build', op: '==', value: 'v2' });
+    expect(c.actions[1]!.failKey).toBe('restart_bad');
+  });
+  it('rejects failsWhen without failKey, failKey without failsWhen, and a missing line', () => {
+    expectFail((d) => withFail(d, { failKey: undefined }), 'action "restart": failsWhen needs a failKey');
+    expectFail((d) => (d.actions[1].failKey = 'restart_bad'), 'action "restart": failKey is never said without failsWhen');
+    expectFail((d) => withFail(d, { failKey: 'no_such_line' }), 'action "restart" failKey: missing line "no_such_line"');
+  });
+  it('checks the condition like any other', () => {
+    expectFail((d) => withFail(d, { failsWhen: { metric: 'nowhere.errorRate', op: '>', value: 0 } }), 'action "restart" failsWhen: metric "nowhere.errorRate" names unknown node "nowhere"');
+    expectFail((d) => withFail(d, { failsWhen: { metric: 'shop.errorRate', op: '~', value: 0 } }), 'actions.1.failsWhen.op');
+  });
+});
+
 describe('case registry', () => {
   it('throws on two case files with the same id', () => {
     expect(() => buildCases({ 'a.yaml': text, 'b.yaml': text })).toThrow(/duplicate case id "tutorial".*a\.yaml.*b\.yaml/);

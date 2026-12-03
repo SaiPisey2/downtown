@@ -79,6 +79,14 @@ export interface ActionDef {
   once?: boolean;
   /** one plain line shown before the player confirms; never says whether it is the right fix */
   risk?: string;
+  /**
+   * When this holds as the action lands (judged on the snapshot before that tick,
+   * like every condition), the action does not take: no effects, no clears, an
+   * `action_failed` event, and it may be tried again. Needs `failKey`.
+   */
+  failsWhen?: Cond;
+  /** the line said when the action does not take */
+  failKey?: string;
 }
 
 export interface CaseModel {
@@ -152,6 +160,8 @@ export type GameEvent = { tick: number } & (
   | { type: 'message'; from: string; lineKey: string }
   | { type: 'action'; actionId: string }
   | { type: 'action_landed'; actionId: string }
+  /** an action with `failsWhen` reached its landing tick while the condition held, and did not take */
+  | { type: 'action_failed'; actionId: string }
   | { type: 'action_rejected'; actionId: string; reason: RejectReason }
   | { type: 'clue'; clueId: string }
   | { type: 'update'; id: string }

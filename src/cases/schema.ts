@@ -165,6 +165,8 @@ export const caseSchema = o({
       consequenceKey: str.optional(),
       once: z.boolean().optional(),
       risk: z.string().min(1).optional(),
+      failsWhen: cond.optional(),
+      failKey: str.optional(),
     }),
   ),
   win: o({ cond, holdTicks: posInt }),

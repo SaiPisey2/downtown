@@ -112,6 +112,9 @@ function check(c: CaseFile): string[] {
     needNode(a.target, `action "${a.id}"`);
     a.effects.forEach((m) => needNode(m.target, `action "${a.id}" effect`));
     lineKey(a.consequenceKey, `action "${a.id}" consequenceKey`);
+    lineKey(a.failKey, `action "${a.id}" failKey`);
+    if (a.failsWhen !== undefined && a.failKey === undefined) issues.push(`action "${a.id}": failsWhen needs a failKey, the line said when it does not take`);
+    if (a.failKey !== undefined && a.failsWhen === undefined) issues.push(`action "${a.id}": failKey is never said without failsWhen`);
   }
   if (!c.actions.some((a) => a.resolves)) issues.push('no action has resolves: true');
   const isAction = (id: string): boolean => c.actions.some((a) => a.id === id);
@@ -130,6 +133,7 @@ function check(c: CaseFile): string[] {
   });
   for (const a of c.actions) {
     a.effects.forEach((m) => m.while && conds.push({ where: `action "${a.id}" effect while`, cond: m.while }));
+    if (a.failsWhen) conds.push({ where: `action "${a.id}" failsWhen`, cond: a.failsWhen });
   }
   for (const [node, rules] of Object.entries(c.signals.logs)) {
     rules.forEach((r, i) => conds.push({ where: `signals.logs.${node}[${i}] when`, cond: r.when }));

@@ -113,6 +113,11 @@ export function createRun(model: CaseModel, seed: number = model.seed): Run {
       pending.splice(i, 1);
       const def = model.actions.find((a) => a.id === p.actionId);
       if (!def) continue;
+      // judged on the city as it stood before this tick, like every other condition
+      if (def.failsWhen && evalCond(def.failsWhen, prev)) {
+        emit(t, { type: 'action_failed', actionId: def.id });
+        continue;
+      }
       done.add(def.id);
       const f = flags[def.target];
       if (f) for (const name of def.clears ?? []) delete f[name];
