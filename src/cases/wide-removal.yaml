@@ -290,7 +290,11 @@ signals:
     billing: [latencyMs, saturation]
   logs:
     status:
-      - when: { metric: storage.errorRate, op: ">", value: 0.01 }
+      # loading the admin page is a read, so this stops once the index is back
+      - when:
+          all:
+            - { metric: index.flag:down, op: "==", value: true }
+            - { metric: storage.errorRate, op: ">", value: 0.01 }
         lines:
           - "WARN admin page will not load: its settings are kept in storage"
       - when: { metric: city.tick, op: ">=", value: 0 }
