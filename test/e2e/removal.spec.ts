@@ -75,6 +75,8 @@ async function act(page: Page, building: string, label: RegExp): Promise<void> {
 }
 
 test('the case list: one heading, focus on it, every card reachable by keyboard, and by mouse', async ({ page }) => {
+  // three screens with the city drawn behind them: room for a slow software renderer
+  test.setTimeout(90_000);
   const errors = collectErrors(page);
   await toCaseList(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
@@ -112,6 +114,7 @@ test('the case list: one heading, focus on it, every card reachable by keyboard,
 });
 
 test('the case list works on the flat board, and a narrow window shows only the notice', async ({ page }) => {
+  test.setTimeout(60_000);
   const errors = collectErrors(page);
   await toCaseList(page, '&flat=1');
   await expect(page.getByTestId('flat-board')).toBeVisible();
