@@ -37,6 +37,10 @@ The first time, Play opens a short tutorial, which you can skip; after that it o
 - "The rule that ate the city" retells Cloudflare's public write-up of its outage on 2 July 2019: <https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/>. Find the change that broke the city and switch it off.
 - "The command that took too much" retells Amazon Web Services' public write-up of its storage disruption on 28 February 2017: <https://aws.amazon.com/message/41926/>. The cause shows within seconds; the puzzle is bringing storage back in the right order, through a long restart, without the shortcuts.
 
+![The second case: storage and everything on it turns red, the servers go back, the index restarts in full, then placement, and traffic returns](assets/demo-removal.gif)
+
+![The case list: one card per case, with how long most runs take](assets/select.png)
+
 Both are told in this project's own words. The cities, the people, the numbers and the layouts are invented for play; only the shape of each story follows the real incident.
 
 ## Live characters (optional)
