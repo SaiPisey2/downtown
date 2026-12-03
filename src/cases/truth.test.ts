@@ -101,9 +101,12 @@ const RULES: Rule[] = [
   { name: 'placement has lost its servers', match: /most placement servers are gone/i, holds: (x) => x.snap.flags.placement?.down === true },
   { name: 'placement turns writes away', match: /turning writes away/i, holds: (x) => x.snap.flags.placement?.down === true && node(x, 'placement').dropped > 0 },
   { name: 'placement places writes', match: /new writes placed normally/i, holds: (x) => x.snap.flags.placement?.down === undefined && node(x, 'placement').errorRate < 0.01 },
-  { name: 'reads back, writes not', match: /Reads, lists and deletes (?:are )?work(?:ing)? again/i, holds: (x) => node(x, 'index').errorRate < 0.01 && x.snap.flags.index?.down === undefined && x.snap.flags.placement?.down === true && node(x, 'placement').errorRate > 0.01 },
+  { name: 'reads back, writes not', match: /Reading (?:from storage )?works again/i, holds: (x) => node(x, 'index').errorRate < 0.01 && x.snap.flags.index?.down === undefined && x.snap.flags.placement?.down === true && node(x, 'placement').errorRate > 0.01 },
   { name: 'writes failing at placement', match: /some writes failing at placement/i, holds: (x) => node(x, 'index').errorRate < 0.01 && node(x, 'placement').errorRate > 0.01 },
-  { name: 'storage is failing', match: /while storage is failing|storage is (?:still )?failing|admin page will not load|storage call failed|could not fetch a machine image|could not load function code/i, holds: (x) => node(x, 'storage').errorRate > 0.01 },
+  { name: 'storage is failing', match: /while storage is failing|storage is (?:still )?failing|admin page will not load/i, holds: (x) => node(x, 'storage').errorRate > 0.01 },
+  { name: 'storage failing for most customers', match: /Storage is still failing for most|Customers say storage is failing/i, holds: (x) => node(x, 'storage').errorRate > 0.5 },
+  { name: 'reads fail only while the index is down', match: /could not read a visitor's page|could not fetch a machine image|could not load function code/i, holds: (x) => x.snap.flags.index?.down === true && node(x, 'storage').errorRate > 0.01 },
+  { name: 'writes turned away at placement', match: /storage turned the write away/i, holds: (x) => node(x, 'placement').dropped > 0 },
   { name: 'storage is answering', match: /storage is answering|requests answered normally/i, holds: (x) => node(x, 'storage').errorRate < 0.01 },
   { name: 'most customers', match: /most customers/i, holds: (x) => errNow(x) > 0.5 },
   { name: 'the services built on storage are fine in themselves', match: /room to spare\. Their errors come from/i, holds: (x) => ['console', 'launcher', 'functions'].every((id) => x.snap.params[id]!.enabled && node(x, id).saturation < 0.8 && node(x, id).errorRate > 0.01) },
@@ -120,7 +123,7 @@ const RULES: Rule[] = [
   { name: 'the index is up', match: /full restart of the index is done|The index is back up/i, holds: (x) => x.snap.flags.index?.down === undefined },
   { name: 'placement is up', match: /Placement has restarted/i, holds: (x) => x.snap.flags.placement?.down === undefined },
   { name: 'the index restart did not take', match: /index restart did not take/i, holds: (x) => x.snap.flags.index?.down === true && x.snap.flags.billing?.removed === true },
-  { name: 'the index is not back', match: /the index is not back yet/i, holds: (x) => x.snap.flags.index?.down === true },
+  { name: 'the index was not back as placement started', match: /the index was not back when placement started up/i, holds: (x) => x.log.some((e) => e.type === 'action_failed' && e.actionId === 'restart_placement') },
   { name: 'the front door restarting', match: /storage front door is restarting/i, holds: (x) => x.snap.params.storage!.enabled === false },
   { name: 'the console restarting', match: /console is restarting/i, holds: (x) => x.snap.params.console!.enabled === false },
   { name: 'the launcher doubled and not busy', match: /launcher runs on double the servers/i, holds: (x) => x.snap.params.launcher!.instances === 4 && node(x, 'launcher').saturation < 0.8 },
@@ -214,6 +217,8 @@ const SCRIPTS: Record<string, Script[]> = {
     ['recovered, then the console restarted', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'restart_console']]],
     ['recovered, then the launcher doubled', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'scale_launcher']]],
     ['recovered, then the servers put back again', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'restore_capacity']]],
+    ['placement landing on the same tick as the index restart: it does not take', [[120, 'restore_capacity'], [145, 'restart_index'], [465, 'restart_placement'], [600, 'restart_placement']]],
+    ['recovered fast, then the console restarted as the boss would write again', [[120, 'restore_capacity'], [145, 'restart_index_fast'], [270, 'restart_placement'], [545, 'restart_console']]],
     ['the fast restart, then a full restart as well before placement', [[120, 'restore_capacity'], [145, 'restart_index_fast'], [200, 'restart_index'], [620, 'restart_placement']]],
   ],
   tutorial: [
@@ -365,6 +370,19 @@ describe.each(Object.keys(SCRIPTS))('every line in %s is true when it can be sho
       expect(said('the command run again after the servers are back, then the index restarted').map((s) => s.source)).toContain('failed index_fell');
       expect(said('the fast restart, then a full restart as well before placement').map((s) => s.text)).toContain('Today, by us. Before that, not for years.');
       expect(said('the clean order, late').map((s) => s.source)).toContain('impact_critical');
+      // reads back, writes not: the write failures are said, the read failures are not
+      const between = said('the clean order, with placement left for a while once the index is back').filter((s) => s.tick > 560 && s.tick < 800).map((s) => s.text);
+      expect(between).toContain("could not save a visitor's change: storage turned the write away");
+      expect(between).toContain("could not save a function's result: storage turned the write away");
+      for (const read of ["could not read a visitor's page from storage", 'could not fetch a machine image from storage', 'could not load function code from storage']) {
+        expect(between).not.toContain(read);
+      }
+      // placement landing with the index: the full restart is done and the placement line says the index was not back when it started
+      const same = said('placement landing on the same tick as the index restart: it does not take');
+      expect(same.filter((s) => s.tick === 545).map((s) => s.source)).toEqual(expect.arrayContaining(['consequence restart_index_done', 'failed placement_failed']));
+      // the city failing with storage fine: the boss does not say storage is failing
+      const consoleDown = said('recovered fast, then the console restarted as the boss would write again');
+      expect(consoleDown.map((s) => s.source)).not.toContain('message boss_still_down');
     } else {
       expect(outcome('left alone')).toBe('outcome_lost');
       expect(outcome('rollback as early as allowed')).toBe('outcome_won');

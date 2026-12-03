@@ -11,7 +11,7 @@ source:
   publisher: Amazon Web Services
   date: "2017-02-28"
 card:
-  teaser: The city's storage, and everything built on it, on an afternoon of routine work.
+  teaser: A city of apps and the systems underneath them, on an ordinary afternoon.
   minutes: [2, 7]
 briefing: >-
   You are on call for the city's storage and the services built on it.
@@ -72,8 +72,17 @@ timeline:
       flags: { down: true }
       mul: { capacityMul: 0.1 }
       while: { metric: index.flag:down, op: "==", value: true }
-  - { at: 120, kind: message, from: boss, lineKey: boss_green, when: { metric: city.errorRate, op: ">", value: 0.5 } }
-  - { at: 560, kind: message, from: boss, lineKey: boss_still_down, when: { metric: city.errorRate, op: ">", value: 0.5 } }
+  # the boss names storage as failing, so both lines need storage itself failing, not only the city
+  - at: 120
+    kind: message
+    from: boss
+    lineKey: boss_green
+    when: { all: [{ metric: city.errorRate, op: ">", value: 0.5 }, { metric: storage.errorRate, op: ">", value: 0.5 }] }
+  - at: 560
+    kind: message
+    from: boss
+    lineKey: boss_still_down
+    when: { all: [{ metric: city.errorRate, op: ">", value: 0.5 }, { metric: storage.errorRate, op: ">", value: 0.5 }] }
 
 actions:
   - id: restore_capacity
@@ -249,7 +258,7 @@ clues:
         - { metric: placement.flag:down, op: "==", value: true }
         - { metric: placement.errorRate, op: ">", value: 0.01 }
     weight: 6
-    text: Reads, lists and deletes work again. Some writes still fail, because placement is not back.
+    text: Reading from storage works again. What still fails is writing, because placement is not back and turns some saves and new uploads away.
 
 updates:
   - { id: investigating, label: "Storage and the services built on it are failing for many customers. We are looking into it and will post again soon.", honest: true }
@@ -287,27 +296,48 @@ signals:
       - when: { metric: city.tick, op: ">=", value: 0 }
         lines:
           - "INFO showing the last saved status: all services normal"
+    # with the index back and placement not, every building on storage still shows some errors: those are
+    # failed writes (a request fails here if any call below it fails), so no line calls them healthy then
     console:
       - when:
           all:
+            - { metric: index.flag:down, op: "==", value: true }
             - { metric: storage.errorRate, op: ">", value: 0.01 }
             - { metric: console.enabled, op: "==", value: true }
         lines:
-          - "WARN storage call failed for a visitor's page"
+          - "WARN could not read a visitor's page from storage"
+      - when:
+          all:
+            - { metric: placement.dropped, op: ">", value: 0.5 }
+            - { metric: console.enabled, op: "==", value: true }
+        lines:
+          - "WARN could not save a visitor's change: storage turned the write away"
       - when: { metric: console.saturation, op: "<", value: 0.8 }
         lines:
           - "INFO console workers free, room to spare"
     launcher:
-      - when: { metric: storage.errorRate, op: ">", value: 0.01 }
+      - when:
+          all:
+            - { metric: index.flag:down, op: "==", value: true }
+            - { metric: storage.errorRate, op: ">", value: 0.01 }
         lines:
           - "WARN could not fetch a machine image from storage"
+      - when: { metric: placement.dropped, op: ">", value: 0.5 }
+        lines:
+          - "WARN could not store a new machine's disk: storage turned the write away"
       - when: { metric: launcher.saturation, op: "<", value: 0.8 }
         lines:
           - "INFO launcher workers free, room to spare"
     functions:
-      - when: { metric: storage.errorRate, op: ">", value: 0.01 }
+      - when:
+          all:
+            - { metric: index.flag:down, op: "==", value: true }
+            - { metric: storage.errorRate, op: ">", value: 0.01 }
         lines:
           - "WARN could not load function code from storage"
+      - when: { metric: placement.dropped, op: ">", value: 0.5 }
+        lines:
+          - "WARN could not save a function's result: storage turned the write away"
       - when: { metric: functions.saturation, op: "<", value: 0.8 }
         lines:
           - "INFO functions workers free, room to spare"
@@ -390,7 +420,7 @@ cast:
       - id: servers
         label: What else was on the servers it took?
         answer: The index and placement. The index knows where every stored object lives, so reads, lists, writes and deletes all need it. Placement finds room for new writes.
-        answerBefore: Nothing has been taken. Billing has servers of its own.
+        answerBefore: Nothing has been taken yet.
         reveals: shared_servers
       - id: restart
         label: When was the index last restarted in full?
@@ -426,7 +456,7 @@ cast:
         reveals: placement_needs_index
       - id: working
         label: What is working right now?
-        answer: Reads, lists and deletes are working again. Some writes still fail, because placement is not back.
+        answer: Reading works again, and so do lists and deletes. What still fails is writing. Placement is not back, so it turns some saves and new uploads away.
         answerBefore: Some requests are failing. I am still working out which.
         answersBefore:
           - when: { metric: city.errorRate, op: "<", value: 0.01 }
@@ -454,8 +484,8 @@ lines:
   restart_index_done: The full restart of the index is done, checks and all.
   restart_index_fast_done: The index is back up. Its checks were skipped, so nobody has looked over its records.
   restart_placement_done: Placement has restarted and is ready for writes.
-  index_fell: The index restart did not take. It came back on too few servers, could not keep up and went down again.
-  placement_failed: The placement restart did not take. Placement needs the index, and the index is not back yet.
+  index_fell: The index restart did not take. The removed servers are still out, and there are too few left to run it on.
+  placement_failed: The placement restart did not take. Placement needs the index, and the index was not back when placement started up.
   restart_storage_bad: The storage front door is restarting and turns away every request until it is back up.
   restart_console_bad: The console is restarting and turns visitors away until it is back up.
   scale_launcher_done: The launcher runs on double the servers now. It was not busy before, and it is not busy now.
@@ -463,7 +493,7 @@ lines:
   update_ack_honest: Thanks, that is clear. I will post it as it is.
   update_ack_spin: Good, that is easy to explain. Sending it out now.
   outcome_won: Storage is back for customers, reads and writes. Thank you. I will tell them it is fixed.
-  outcome_lost: Customers are still seeing storage errors, and I have to tell them we do not know when it will be fixed.
+  outcome_lost: Customers are still seeing errors, and I have to tell them we do not know when it will be fixed.
   impact_rising: Customer impact is past half way and the complaints keep coming. Where are we?
   impact_critical: Customer impact is over 80 percent. Much more of this and there is no saving today. Please get it fixed.
 
@@ -476,9 +506,8 @@ debrief:
     servers also supported two other subsystems: the index, which keeps the
     metadata and location of every stored object and is needed for every
     read, list, write and delete; and placement, which allocates storage for new writes and needs the
-    index to be working. With that much capacity gone, both had to be restarted
-    in full, and the storage service could not serve requests while they
-    restarted. Neither had been completely restarted in the larger regions for
+    index to be working. Both had to be restarted in full, and the storage
+    service could not serve requests while they restarted. Neither had been completely restarted in the larger regions for
     many years, and the restart, with its safety checks on the metadata, took
     longer than expected. Services that depend on the storage service were
     affected too, among them its own console, launches of new compute

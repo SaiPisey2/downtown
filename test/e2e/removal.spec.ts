@@ -225,7 +225,7 @@ test('placement restarted while the index is down does not take, and the player 
   // the chip is gone, and a plain notice says it did not take, and why
   await expect(hud.getByRole('list', { name: /actions on their way/i })).toHaveCount(0);
   const notice = page.getByRole('status').filter({ hasText: 'Did not take:' });
-  await expect(notice).toContainText('Restart placement. The placement restart did not take. Placement needs the index, and the index is not back yet.');
+  await expect(notice).toContainText('Restart placement. The placement restart did not take. Placement needs the index, and the index was not back when placement started up.');
   // under the action too, and in Owen's thread
   await page.getByRole('button', { name: 'Placement', exact: true }).click();
   const dock = page.getByRole('complementary', { name: /placement building/i });
@@ -235,7 +235,7 @@ test('placement restarted while the index is down does not take, and the player 
   await hud.getByRole('button', { name: /^team/i }).click();
   const chat = page.getByRole('complementary', { name: /team chat/i });
   await chat.getByRole('button', { name: /owen/i }).click();
-  await expect(chat.getByRole('log', { name: /owen/i })).toContainText('Placement needs the index, and the index is not back yet.');
+  await expect(chat.getByRole('log', { name: /owen/i })).toContainText('Placement needs the index, and the index was not back when placement started up.');
   // and in the debrief's timeline
   await page.evaluate(() => window.__downtown!.state().finish());
   const timeline = page.getByRole('list').filter({ hasText: 'Did not take: Restart placement' });
