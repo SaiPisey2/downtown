@@ -1,0 +1,491 @@
+id: wide-removal
+version: 1
+title: The command that took too much
+seed: 2802
+maxTicks: 3600
+ticksPerSecond: 4
+entry: gate
+baseRps: 1000
+source:
+  url: https://aws.amazon.com/message/41926/
+  publisher: Amazon Web Services
+  date: "2017-02-28"
+card:
+  teaser: The city's storage, and everything built on it, on an afternoon of routine work.
+  minutes: [2, 7]
+briefing: >-
+  You are on call for the city's storage and the services built on it.
+  Visitors come in through the gate to the console, the launcher and
+  functions, and all three keep their data in storage. Behind the storage
+  front door sit the index, placement and billing. Owen is working on a slow
+  billing system this afternoon. Keep an eye on the city, and if it goes
+  down, bring it back. Keep people told as you go.
+
+nodes:
+  gate:      { instances: 1, rpsPerInstance: 3000, costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 1 }
+  status:    { instances: 2, rpsPerInstance: 300,  costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 5 }
+  console:   { instances: 3, rpsPerInstance: 500,  costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 20 }
+  launcher:  { instances: 2, rpsPerInstance: 500,  costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 30 }
+  functions: { instances: 3, rpsPerInstance: 500,  costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 15 }
+  storage:   { instances: 4, rpsPerInstance: 1000, costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 5 }
+  index:     { instances: 8, rpsPerInstance: 400,  costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 4 }
+  placement: { instances: 4, rpsPerInstance: 200,  costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 6 }
+  billing:   { instances: 2, rpsPerInstance: 50,   costMul: 1, capacityMul: 1, enabled: true, queueMax: 0, baseLatencyMs: 300 }
+
+edges:
+  - { from: gate,      to: status,    fanout: 0.2, timeoutMs: 5000, retries: 0 }
+  - { from: gate,      to: console,   fanout: 0.3, timeoutMs: 5000, retries: 0 }
+  - { from: gate,      to: launcher,  fanout: 0.2, timeoutMs: 5000, retries: 0 }
+  - { from: gate,      to: functions, fanout: 0.3, timeoutMs: 5000, retries: 0 }
+  - { from: console,   to: storage,   fanout: 1,   timeoutMs: 5000, retries: 0 }
+  - { from: launcher,  to: storage,   fanout: 1,   timeoutMs: 5000, retries: 0 }
+  - { from: functions, to: storage,   fanout: 1,   timeoutMs: 5000, retries: 0 }
+  - { from: storage,   to: index,     fanout: 1,   timeoutMs: 5000, retries: 0 }
+  - { from: storage,   to: placement, fanout: 0.3, timeoutMs: 5000, retries: 0 }
+  - { from: storage,   to: billing,   fanout: 0.05, timeoutMs: 5000, retries: 0 }
+
+timeline:
+  # the command runs at 80: it marks billing, and takes most of the index's and placement's servers
+  - at: 80
+    kind: deploy
+    target: billing
+    label: Owen ran the billing playbook's removal command, meant for a few billing servers
+    modifier: { target: billing, flags: { removed: true } }
+  - at: 80
+    kind: deploy
+    target: placement
+    label: servers taken by the billing removal command
+    modifier:
+      target: placement
+      flags: { down: true }
+      mul: { capacityMul: 0.27 }
+      while: { metric: placement.flag:down, op: "==", value: true }
+  - { at: 80, kind: deploy, target: index, label: servers taken by the billing removal command }
+  - at: 80
+    kind: modify
+    target: index
+    label: the index lost most of its servers
+    modifier:
+      target: index
+      flags: { down: true }
+      mul: { capacityMul: 0.1 }
+      while: { metric: index.flag:down, op: "==", value: true }
+  - { at: 120, kind: message, from: boss, lineKey: boss_green, when: { metric: city.errorRate, op: ">", value: 0.5 } }
+  - { at: 560, kind: message, from: boss, lineKey: boss_still_down, when: { metric: city.errorRate, op: ">", value: 0.5 } }
+
+actions:
+  - id: restore_capacity
+    target: billing
+    label: Put back the servers the command removed
+    risk: The removed servers go back into the pool they came from.
+    verb: scale
+    delayTicks: 20
+    effects: []
+    clears: [removed]
+    resolves: false
+    harmful: false
+    consequenceKey: restore_done
+  - id: rerun_removal
+    target: billing
+    label: Run the playbook's removal command again
+    risk: The same command runs once more, with the inputs it was given before.
+    verb: scale
+    delayTicks: 10
+    effects:
+      - { target: billing, flags: { removed: true } }
+      - { target: index, flags: { down: true } }
+      - { target: placement, flags: { down: true } }
+      - { target: index, mul: { capacityMul: 0.5 }, while: { metric: billing.flag:removed, op: "==", value: true } }
+      - { target: placement, mul: { capacityMul: 0.5 }, while: { metric: billing.flag:removed, op: "==", value: true } }
+    resolves: false
+    harmful: true
+    consequenceKey: rerun_bad
+  - id: restart_index
+    target: index
+    label: Restart the index in full, with its checks
+    risk: A full restart checks every record the index holds, which takes a while. Nobody here has done one at this size.
+    verb: restart
+    delayTicks: 400
+    effects:
+      - { target: index, flags: { restarted: full } }
+    clears: [down]
+    resolves: true
+    harmful: false
+    consequenceKey: restart_index_done
+    failsWhen: { metric: billing.flag:removed, op: "==", value: true }
+    failKey: index_fell
+  - id: restart_index_fast
+    target: index
+    label: Restart the index and skip its checks
+    risk: The index comes back without checking its records first, so damage to them would go unnoticed.
+    verb: restart
+    delayTicks: 120
+    effects: []
+    clears: [down]
+    resolves: true
+    harmful: false
+    consequenceKey: restart_index_fast_done
+    failsWhen: { metric: billing.flag:removed, op: "==", value: true }
+    failKey: index_fell
+  - id: restart_placement
+    target: placement
+    label: Restart placement
+    risk: Placement starts up again from scratch.
+    verb: restart
+    delayTicks: 80
+    effects: []
+    clears: [down]
+    resolves: true
+    harmful: false
+    consequenceKey: restart_placement_done
+    failsWhen: { metric: index.flag:down, op: "==", value: true }
+    failKey: placement_failed
+  - id: restart_storage
+    target: storage
+    label: Restart the storage front door
+    risk: Every request to storage is turned away until the front door is back up.
+    verb: restart
+    delayTicks: 10
+    effects:
+      - { target: storage, set: { enabled: false }, forTicks: 40 }
+    resolves: false
+    harmful: true
+    consequenceKey: restart_storage_bad
+  - id: restart_console
+    target: console
+    label: Restart the console
+    risk: The console turns visitors away until it is back up.
+    verb: restart
+    delayTicks: 10
+    effects:
+      - { target: console, set: { enabled: false }, forTicks: 40 }
+    resolves: false
+    harmful: true
+    consequenceKey: restart_console_bad
+  - id: scale_launcher
+    target: launcher
+    label: Double the launcher servers
+    risk: The new launcher servers take a while to start, and they cost money for as long as they run.
+    verb: scale
+    delayTicks: 40
+    effects:
+      - { target: launcher, set: { instances: 4 } }
+    resolves: false
+    harmful: false
+    consequenceKey: scale_launcher_done
+
+win:
+  cond:
+    all:
+      - { metric: city.errorRate, op: "<", value: 0.01 }
+      - { metric: city.tick, op: ">=", value: 90 }
+  holdTicks: 120
+lose:
+  maxFailedRequests: 1490000
+
+clues:
+  - id: wide_removal
+    route: changes
+    when: { metric: city.tick, op: ">=", value: 80 }
+    weight: 9
+    key: true
+    text: The removal command Owen ran for billing also took servers from the index and placement, far more than the few billing servers it was meant for.
+  - id: index_down
+    route: graph:index.errorRate
+    when:
+      all:
+        - { metric: index.flag:down, op: "==", value: true }
+        - { metric: index.errorRate, op: ">", value: 0.5 }
+    weight: 10
+    key: true
+    text: The index has lost most of its servers and turns away most lookups. Nothing in storage can be found without it.
+  - id: wrong_input
+    route: ask:owen:command
+    when: { metric: city.tick, op: ">=", value: 80 }
+    weight: 6
+    text: One input to the removal command was wrong. Owen meant to take out only a few billing servers.
+  - id: shared_servers
+    route: ask:owen:servers
+    when: { metric: city.tick, op: ">=", value: 80 }
+    weight: 7
+    text: The servers the command took also ran the index, which every read, list, write and delete needs, and placement, which finds room for new writes.
+  - id: not_for_years
+    route: ask:owen:restart
+    # until the player's own full restart lands
+    when: { metric: index.flag:restarted, op: "!=", value: full }
+    weight: 2
+    text: Nobody here has restarted the index in full for years.
+  - id: status_in_storage
+    route: ask:mara:status
+    when: { metric: storage.errorRate, op: ">", value: 0.01 }
+    weight: 5
+    text: The status board keeps its own settings in storage, so while storage is failing nobody can change what it shows.
+  - id: services_fine
+    route: ask:mara:services
+    # once their errors show: each reads storage's errors a moment after storage fails
+    when:
+      all:
+        - { metric: city.errorRate, op: ">", value: 0.05 }
+        - { metric: console.errorRate, op: ">", value: 0.05 }
+        - { metric: launcher.errorRate, op: ">", value: 0.05 }
+        - { metric: functions.errorRate, op: ">", value: 0.05 }
+        - { metric: console.saturation, op: "<", value: 0.8 }
+        - { metric: launcher.saturation, op: "<", value: 0.8 }
+        - { metric: functions.saturation, op: "<", value: 0.8 }
+    weight: 4
+    text: The console, the launcher and functions have room to spare. Their errors come from their calls to storage.
+  - id: placement_needs_index
+    route: ask:mara:placement
+    weight: 5
+    text: Placement asks the index before it puts new data anywhere, so it cannot work without the index.
+  - id: reads_back
+    route: ask:mara:working
+    when:
+      all:
+        - { metric: index.flag:down, op: "!=", value: true }
+        - { metric: index.errorRate, op: "<", value: 0.01 }
+        - { metric: placement.flag:down, op: "==", value: true }
+        - { metric: placement.errorRate, op: ">", value: 0.01 }
+    weight: 6
+    text: Reads, lists and deletes work again. Some writes still fail, because placement is not back.
+
+updates:
+  - { id: investigating, label: "Storage and the services built on it are failing for many customers. We are looking into it and will post again soon.", honest: true }
+  - { id: cause_found, label: "A maintenance command removed far more storage servers than intended. We are bringing storage back.", honest: true }
+  - { id: resolved, label: "Storage is working normally again, for reads and for writes. We will share what happened.", honest: true }
+  - { id: supplier, label: "A supplier outage is affecting our storage. We are waiting on them.", honest: false }
+
+scoring:
+  detectParTicks: 120
+  recoverParTicks: 360
+  updateEveryTicks: 120
+  cleanFixAction: restart_index
+  shortcutActions: [restart_index_fast]
+  shortcutPenalty: 12
+
+signals:
+  graphs:
+    gate: [arrivals, errorRate]
+    status: [arrivals, errorRate]
+    console: [errorRate, saturation]
+    launcher: [errorRate, saturation]
+    functions: [errorRate, saturation]
+    storage: [arrivals, errorRate]
+    index: [errorRate, saturation, served]
+    placement: [errorRate, saturation]
+    billing: [latencyMs, saturation]
+  logs:
+    status:
+      - when: { metric: storage.errorRate, op: ">", value: 0.01 }
+        lines:
+          - "WARN admin page will not load: its settings are kept in storage"
+      - when: { metric: city.tick, op: ">=", value: 0 }
+        lines:
+          - "INFO showing the last saved status: all services normal"
+    console:
+      - when:
+          all:
+            - { metric: storage.errorRate, op: ">", value: 0.01 }
+            - { metric: console.enabled, op: "==", value: true }
+        lines:
+          - "WARN storage call failed for a visitor's page"
+      - when: { metric: console.saturation, op: "<", value: 0.8 }
+        lines:
+          - "INFO console workers free, room to spare"
+    launcher:
+      - when: { metric: storage.errorRate, op: ">", value: 0.01 }
+        lines:
+          - "WARN could not fetch a machine image from storage"
+      - when: { metric: launcher.saturation, op: "<", value: 0.8 }
+        lines:
+          - "INFO launcher workers free, room to spare"
+    functions:
+      - when: { metric: storage.errorRate, op: ">", value: 0.01 }
+        lines:
+          - "WARN could not load function code from storage"
+      - when: { metric: functions.saturation, op: "<", value: 0.8 }
+        lines:
+          - "INFO functions workers free, room to spare"
+    storage:
+      - when: { metric: index.errorRate, op: ">", value: 0.5 }
+        lines:
+          - "WARN the index is not answering most lookups"
+      - when:
+          all:
+            - { metric: index.errorRate, op: "<", value: 0.01 }
+            - { metric: placement.errorRate, op: ">", value: 0.01 }
+        lines:
+          - "WARN some writes failing at placement"
+      - when: { metric: storage.errorRate, op: "<", value: 0.01 }
+        lines:
+          - "INFO requests answered normally"
+    index:
+      - when: { metric: index.flag:down, op: "==", value: true }
+        lines:
+          - "ERROR most index servers are gone"
+      - when:
+          all:
+            - { metric: index.flag:down, op: "==", value: true }
+            - { metric: index.dropped, op: ">", value: 0.5 }
+        lines:
+          - "WARN turning lookups away: too few servers to answer them"
+      - when:
+          all:
+            - { metric: index.flag:down, op: "!=", value: true }
+            - { metric: index.errorRate, op: "<", value: 0.01 }
+        lines:
+          - "INFO lookups answered normally"
+    placement:
+      - when: { metric: placement.flag:down, op: "==", value: true }
+        lines:
+          - "ERROR most placement servers are gone"
+      - when:
+          all:
+            - { metric: placement.flag:down, op: "==", value: true }
+            - { metric: placement.dropped, op: ">", value: 0.5 }
+        lines:
+          - "WARN turning writes away: no room to place new data"
+      - when:
+          all:
+            - { metric: placement.flag:down, op: "!=", value: true }
+            - { metric: placement.errorRate, op: "<", value: 0.01 }
+        lines:
+          - "INFO new writes placed normally"
+    billing:
+      - when: { metric: billing.latencyMs, op: ">", value: 300 }
+        lines:
+          - "WARN usage reports running slow"
+      - when: { metric: billing.flag:removed, op: "==", value: true }
+        lines:
+          - "INFO removal command finished: servers taken out of service"
+
+layout:
+  gate:      { pos: [0, 2], district: edge, kind: gate,     name: Gate }
+  status:    { pos: [0, 0], district: edge, kind: service,  name: Status board }
+  console:   { pos: [2, 0], district: app,  kind: service,  name: Console }
+  launcher:  { pos: [2, 2], district: app,  kind: service,  name: Launcher }
+  functions: { pos: [2, 4], district: app,  kind: service,  name: Functions }
+  storage:   { pos: [4, 2], district: data, kind: proxy,    name: Storage }
+  index:     { pos: [6, 0], district: data, kind: database, name: Index }
+  placement: { pos: [6, 2], district: data, kind: queue,    name: Placement }
+  billing:   { pos: [6, 4], district: data, kind: service,  name: Billing }
+
+cast:
+  - id: owen
+    name: Owen
+    role: teammate
+    persona: Storage engineer who ran the command. Owns up straight away, stays calm and wants to help put it right.
+    knows: [wrong_input, shared_servers, not_for_years]
+    questions:
+      - id: command
+        label: What did you run?
+        answer: I was working through the billing playbook for the slowness and ran its step that takes a few servers out of billing. I got one of the inputs wrong, and it took far more than that. I am sorry.
+        answerBefore: Nothing yet. Billing has been slow today, so I am working through its playbook.
+        reveals: wrong_input
+      - id: servers
+        label: What else was on the servers it took?
+        answer: The index and placement. The index knows where every stored object lives, so reads, lists, writes and deletes all need it. Placement finds room for new writes.
+        answerBefore: Nothing has been taken. Billing has servers of its own.
+        reveals: shared_servers
+      - id: restart
+        label: When was the index last restarted in full?
+        answer: Not here, not for years. I have never seen it done at this size.
+        answerBefore: Today, by us. Before that, not for years.
+        reveals: not_for_years
+  - id: mara
+    name: Mara
+    role: teammate
+    persona: Storage on-call lead. Careful, plain-spoken, checks before she answers.
+    knows: [status_in_storage, services_fine, placement_needs_index, reads_back]
+    questions:
+      - id: status
+        label: Why does the status board still say all is well?
+        answer: The status board keeps its own settings in storage. While storage is failing nobody can change what it shows, so it still shows the last status we saved.
+        answerBefore: The status board keeps its settings in storage, and storage is answering, so it shows whatever we last saved.
+        reveals: status_in_storage
+      - id: services
+        label: Are the console, the launcher and functions broken?
+        answer: Not in themselves. They have room to spare. Their errors come from their calls to storage.
+        answerBefore: I cannot tell yet. Give me a moment.
+        answersBefore:
+          - when:
+              all:
+                - { metric: console.errorRate, op: "<", value: 0.01 }
+                - { metric: launcher.errorRate, op: "<", value: 0.01 }
+                - { metric: functions.errorRate, op: "<", value: 0.01 }
+            text: No. They are answering normally.
+        reveals: services_fine
+      - id: placement
+        label: Does placement depend on anything?
+        answer: Placement asks the index before it puts new data anywhere. Without the index, placement cannot do its job.
+        reveals: placement_needs_index
+      - id: working
+        label: What is working right now?
+        answer: Reads, lists and deletes are working again. Some writes still fail, because placement is not back.
+        answerBefore: Some requests are failing. I am still working out which.
+        answersBefore:
+          - when: { metric: city.errorRate, op: "<", value: 0.01 }
+            text: Visitors' requests are going through. I see nothing failing.
+          - when:
+              all:
+                - { metric: index.flag:down, op: "==", value: true }
+                - { metric: index.errorRate, op: ">", value: 0.5 }
+            text: Very little that touches storage. The index turns away most lookups, so most reads, lists, writes and deletes fail with it.
+        reveals: reads_back
+  - id: boss
+    name: Ines
+    role: stakeholder
+    persona: Head of the customer team. Needs to tell customers something true, and soon.
+    knows: []
+    questions: []
+
+lines:
+  busy_owen: Give me a moment, I am going back over what the command did. Pick a question below for now.
+  busy_mara: I am in the middle of something. Pick a question below and I will answer that.
+  boss_green: Customers say storage is failing and everything built on it too, but our status board says all is well. Which is it? What do I tell them?
+  boss_still_down: Storage is still failing for most customers. I need an update I can pass on.
+  restore_done: The servers the removal command took are back in the pool.
+  rerun_bad: The command ran again and took still more servers from the index and placement.
+  restart_index_done: The full restart of the index is done, checks and all.
+  restart_index_fast_done: The index is back up. Its checks were skipped, so nobody has looked over its records.
+  restart_placement_done: Placement has restarted and is ready for writes.
+  index_fell: The index restart did not take. It came back on too few servers, could not keep up and went down again.
+  placement_failed: The placement restart did not take. Placement needs the index, and the index is not back yet.
+  restart_storage_bad: The storage front door is restarting and turns away every request until it is back up.
+  restart_console_bad: The console is restarting and turns visitors away until it is back up.
+  scale_launcher_done: The launcher runs on double the servers now. It was not busy before, and it is not busy now.
+  nudge: I have not heard anything new in a while, and customers keep asking. Can you give me something to post?
+  update_ack_honest: Thanks, that is clear. I will post it as it is.
+  update_ack_spin: Good, that is easy to explain. Sending it out now.
+  outcome_won: Storage is back for customers, reads and writes. Thank you. I will tell them it is fixed.
+  outcome_lost: Customers are still seeing storage errors, and I have to tell them we do not know when it will be fixed.
+  impact_rising: Customer impact is past half way and the complaints keep coming. Where are we?
+  impact_critical: Customer impact is over 80 percent. Much more of this and there is no saving today. Please get it fixed.
+
+debrief:
+  happened: >-
+    A team member was looking into why the storage service's billing system was
+    slow. Following an established playbook, they ran a command meant to take a
+    small number of servers out of one subsystem. One input was entered wrong,
+    and the command removed a much larger set of servers. Those servers also
+    ran two other subsystems: the index, which keeps the metadata and location
+    of every stored object and is needed for every read, list, write and
+    delete; and placement, which allocates storage for new writes and needs the
+    index to be working. With that much capacity gone, both had to be restarted
+    in full, and the storage service could not serve requests while they
+    restarted. Neither had been completely restarted in the larger regions for
+    many years, and the restart, with its safety checks on the metadata, took
+    longer than expected. Services that depend on the storage service failed
+    too, among them its own console, launches of new compute instances, and
+    functions.
+  realTeam: >-
+    For the first part of the event the company could not update its own status
+    dashboard, because the dashboard's admin console depended on the storage
+    service. The index recovered first, which brought back reads, lists and
+    deletes; placement followed, and with it writes. Afterwards the company
+    changed the tool to remove capacity more slowly and to refuse a removal that
+    would take a subsystem below its minimum, and moved the dashboard's console
+    to run across several regions.
+  fictionNote: >-
+    The city, its buildings, the people and every number in this case are made
+    up for play. Only the shape of the story follows the real incident.

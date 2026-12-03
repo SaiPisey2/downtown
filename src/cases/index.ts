@@ -2,6 +2,7 @@ import { parseCase } from './load';
 import type { CaseFile } from './schema';
 import tutorialYaml from './tutorial.yaml?raw';
 import edgeRuleYaml from './edge-rule.yaml?raw';
+import wideRemovalYaml from './wide-removal.yaml?raw';
 
 export { CaseError, parseCase } from './load';
 export { answerFor } from './answer';
@@ -24,6 +25,7 @@ export function buildCases(sources: Record<string, string>): Record<string, Case
 export const cases: Record<string, CaseFile> = buildCases({
   'tutorial.yaml': tutorialYaml,
   'edge-rule.yaml': edgeRuleYaml,
+  'wide-removal.yaml': wideRemovalYaml,
 });
 
 /** The cases offered on the case-select screen, in the order they are listed: every case with a card, in file order. */

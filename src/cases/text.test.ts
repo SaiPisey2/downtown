@@ -58,6 +58,11 @@ describe('case text', () => {
     expect(all.some((s) => s.includes('Rules update 412'))).toBe(true);
   });
 
+  it('checks every case, the second one included', () => {
+    expect(Object.keys(cases)).toEqual(['tutorial', 'edge-rule', 'wide-removal']);
+    expect(sentences(cases['wide-removal']).some((s) => s.includes('status board'))).toBe(true);
+  });
+
   it('finds figures of time where they are written', () => {
     expect('takes five minutes, or 75 s, or 2 min'.match(TIME_FIGURE)).toEqual(['five minutes', '75 s', '2 min']);
     expect('busy for 4000 ms, a few minutes later'.match(TIME_FIGURE)).toEqual(['few minutes']);

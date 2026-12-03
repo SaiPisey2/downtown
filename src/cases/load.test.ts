@@ -274,7 +274,7 @@ describe('case cards', () => {
     expectFail((d) => (d.card = { teaser: 'A small shop.', minutes: [0.5, 2] }), 'card.minutes.0');
   });
   it('lists the cases with a card, the first case first, and not the tutorial', () => {
-    expect(caseList.map((c) => c.id)).toEqual(['edge-rule']);
+    expect(caseList.map((c) => c.id)).toEqual(['edge-rule', 'wide-removal']);
   });
 });
 

@@ -90,6 +90,42 @@ const RULES: Rule[] = [
   { name: 'a new shop build', match: /put out a new shop build|shop got a new build|new shop build today/i, holds: (x) => deployed(x, 'shop') },
   { name: 'orders started to fail', match: /before the orders started to fail/i, holds: (x) => x.recentErr.some((e) => e >= 0.01) },
   { name: 'a build about to go out', match: /about to go out/i, holds: (x) => !deployed(x, 'shop') },
+  // wide-removal
+  { name: 'the removal command has run', match: /removal command Owen ran|I got one of the inputs wrong|One input to the removal command was wrong|^The index and placement\.|servers the command took also ran/i, holds: (x) => deployed(x, 'billing') },
+  { name: 'nothing taken before the command', match: /^Nothing yet\.|Nothing has been taken/i, holds: (x) => !deployed(x, 'billing') },
+  { name: 'billing is slow', match: /Billing has been slow|usage reports running slow|for the slowness/i, holds: (x) => x.healthy.nodes.billing!.latencyMs > 300 },
+  { name: 'the index turns away most lookups', match: /index (?:has lost most of its servers and )?turns away most lookups|index is not answering most lookups/i, holds: (x) => node(x, 'index').errorRate > 0.5 },
+  { name: 'the index has lost its servers', match: /index has lost most of its servers|most index servers are gone/i, holds: (x) => x.snap.flags.index?.down === true },
+  { name: 'the index turns lookups away', match: /turning lookups away/i, holds: (x) => x.snap.flags.index?.down === true && node(x, 'index').dropped > 0 },
+  { name: 'the index answers', match: /lookups answered normally/i, holds: (x) => x.snap.flags.index?.down === undefined && node(x, 'index').errorRate < 0.01 },
+  { name: 'placement has lost its servers', match: /most placement servers are gone/i, holds: (x) => x.snap.flags.placement?.down === true },
+  { name: 'placement turns writes away', match: /turning writes away/i, holds: (x) => x.snap.flags.placement?.down === true && node(x, 'placement').dropped > 0 },
+  { name: 'placement places writes', match: /new writes placed normally/i, holds: (x) => x.snap.flags.placement?.down === undefined && node(x, 'placement').errorRate < 0.01 },
+  { name: 'reads back, writes not', match: /Reads, lists and deletes (?:are )?work(?:ing)? again/i, holds: (x) => node(x, 'index').errorRate < 0.01 && x.snap.flags.index?.down === undefined && x.snap.flags.placement?.down === true && node(x, 'placement').errorRate > 0.01 },
+  { name: 'writes failing at placement', match: /some writes failing at placement/i, holds: (x) => node(x, 'index').errorRate < 0.01 && node(x, 'placement').errorRate > 0.01 },
+  { name: 'storage is failing', match: /while storage is failing|storage is (?:still )?failing|admin page will not load|storage call failed|could not fetch a machine image|could not load function code/i, holds: (x) => node(x, 'storage').errorRate > 0.01 },
+  { name: 'storage is answering', match: /storage is answering|requests answered normally/i, holds: (x) => node(x, 'storage').errorRate < 0.01 },
+  { name: 'most customers', match: /most customers/i, holds: (x) => errNow(x) > 0.5 },
+  { name: 'the services built on storage are fine in themselves', match: /room to spare\. Their errors come from/i, holds: (x) => ['console', 'launcher', 'functions'].every((id) => x.snap.params[id]!.enabled && node(x, id).saturation < 0.8 && node(x, id).errorRate > 0.01) },
+  { name: 'the services built on storage answer', match: /They are answering normally/i, holds: (x) => ['console', 'launcher', 'functions'].every((id) => node(x, id).errorRate < 0.01) },
+  { name: 'a building has room to spare', match: /(\w+) workers free, room to spare/i, holds: (x) => {
+    // which building's log said it is not in the text's rule; all three are judged
+    return ['console', 'launcher', 'functions'].every((id) => !x.snap.params[id]!.enabled || node(x, id).saturation < 0.8);
+  } },
+  { name: 'nothing failing', match: /I see nothing failing/i, holds: (x) => errNow(x) < 0.01 },
+  { name: 'some requests failing', match: /Some requests are failing/i, holds: (x) => errNow(x) >= 0.01 },
+  { name: 'servers taken by the command', match: /^The command ran again and took still more/i, holds: (x) => x.snap.flags.billing?.removed === true && x.snap.flags.index?.down === true && x.snap.flags.placement?.down === true },
+  { name: 'removal command done', match: /removal command finished/i, holds: (x) => x.snap.flags.billing?.removed === true },
+  { name: 'the servers are back', match: /servers the removal command took are back/i, holds: (x) => x.snap.flags.billing?.removed === undefined },
+  { name: 'the index is up', match: /full restart of the index is done|The index is back up/i, holds: (x) => x.snap.flags.index?.down === undefined },
+  { name: 'placement is up', match: /Placement has restarted/i, holds: (x) => x.snap.flags.placement?.down === undefined },
+  { name: 'the index restart did not take', match: /index restart did not take/i, holds: (x) => x.snap.flags.index?.down === true && x.snap.flags.billing?.removed === true },
+  { name: 'the index is not back', match: /the index is not back yet/i, holds: (x) => x.snap.flags.index?.down === true },
+  { name: 'the front door restarting', match: /storage front door is restarting/i, holds: (x) => x.snap.params.storage!.enabled === false },
+  { name: 'the console restarting', match: /console is restarting/i, holds: (x) => x.snap.params.console!.enabled === false },
+  { name: 'the launcher doubled and not busy', match: /launcher runs on double the servers/i, holds: (x) => x.snap.params.launcher!.instances === 4 && node(x, 'launcher').saturation < 0.8 },
+  { name: 'nobody has restarted the index in full', match: /^Not here, not for years|restarted the index in full for years/i, holds: (x) => x.snap.flags.index?.restarted !== 'full' },
+  { name: 'the player restarted the index in full', match: /Today, by us/i, holds: (x) => x.snap.flags.index?.restarted === 'full' },
 ];
 
 /**
@@ -117,6 +153,12 @@ const READ_BY_HAND: Record<string, string> = {
   'Customers are asking about their orders. What should I tell them?': 'makes no claim about the city',
   'Customer impact is past half way. More customers are writing in about failed orders.': 'rule "past half way"; the share grows only while orders fail',
   'Customer impact is over 80 percent. We cannot take much more of this.': 'rule "over 80 percent"; the run is lost at 100 percent',
+  // wide-removal
+  'Good, that is easy to explain. Sending it out now.': 'acknowledgement',
+  'I cannot tell yet. Give me a moment.': 'makes no claim about the city',
+  'Placement asks the index before it puts new data anywhere, so it cannot work without the index.': 'how the case is built: a placement restart does not take while the index is down',
+  'Placement asks the index before it puts new data anywhere. Without the index, placement cannot do its job.': 'as above',
+  'showing the last saved status: all services normal': 'nothing in the case ever saves another status, so the last one saved is the healthy one from before the trouble',
 };
 
 type Script = [label: string, acts: [tick: number, id: string][]];
@@ -147,6 +189,32 @@ const SCRIPTS: Record<string, Script[]> = {
     ['recovered, then lift a block that was never there', [[82, 'filter_off'], [200, 'unblock_sources']]],
     ['rolled back, then block the sources', [[82, 'rollback_rules'], [400, 'block_sources']]],
     ['rolled back, then restart the edge', [[82, 'rollback_rules'], [400, 'restart_edge']]],
+  ],
+  // the command runs at 80 and nothing can be done before it; the full index restart takes 400 ticks, the fast one 120, placement 80
+  'wide-removal': [
+    ['left alone: healthy, then the outage until the city is lost', []],
+    ['servers put back, and nothing more', [[120, 'restore_capacity']]],
+    ['the clean order, promptly', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement']]],
+    ['the clean order, with placement left for a while once the index is back', [[120, 'restore_capacity'], [145, 'restart_index'], [800, 'restart_placement']]],
+    ['placement first: it does not take, then the clean order', [[120, 'restart_placement'], [205, 'restore_capacity'], [230, 'restart_index'], [635, 'restart_placement']]],
+    ['placement during the index restart: it does not take', [[120, 'restore_capacity'], [145, 'restart_index'], [300, 'restart_placement'], [550, 'restart_placement']]],
+    ['the index before the servers are back: it falls over, then the clean order', [[120, 'restart_index'], [525, 'restore_capacity'], [550, 'restart_index'], [955, 'restart_placement']]],
+    ['the fast restart', [[120, 'restore_capacity'], [145, 'restart_index_fast'], [270, 'restart_placement']]],
+    ['the fast restart before the servers are back', [[80, 'restart_index_fast'], [300, 'restore_capacity']]],
+    ['the clean order, late', [[920, 'restore_capacity'], [945, 'restart_index'], [1350, 'restart_placement']]],
+    ['the command run again in the outage', [[140, 'rerun_removal']]],
+    ['the front door restarted in the outage', [[140, 'restart_storage']]],
+    ['the console restarted in the outage', [[140, 'restart_console']]],
+    ['the launcher doubled in the outage', [[140, 'scale_launcher']]],
+    ['the command run again after the servers are back, then the index restarted', [[120, 'restore_capacity'], [150, 'rerun_removal'], [200, 'restart_index']]],
+    ['the front door restarted with reads back', [[120, 'restore_capacity'], [145, 'restart_index'], [560, 'restart_storage'], [700, 'restart_placement']]],
+    ['the console restarted with reads back', [[120, 'restore_capacity'], [145, 'restart_index'], [560, 'restart_console'], [700, 'restart_placement']]],
+    ['recovered, then the command run again', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'rerun_removal']]],
+    ['recovered, then the front door restarted', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'restart_storage']]],
+    ['recovered, then the console restarted', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'restart_console']]],
+    ['recovered, then the launcher doubled', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'scale_launcher']]],
+    ['recovered, then the servers put back again', [[120, 'restore_capacity'], [145, 'restart_index'], [550, 'restart_placement'], [680, 'restore_capacity']]],
+    ['the fast restart, then a full restart as well before placement', [[120, 'restore_capacity'], [145, 'restart_index_fast'], [200, 'restart_index'], [620, 'restart_placement']]],
   ],
   tutorial: [
     ['left alone', []],
@@ -204,6 +272,11 @@ function play(c: CaseFile, acts: [number, string][]): { shown: Shown[]; checks: 
       if (e.type === 'action_landed') {
         const k = consequence(e.actionId);
         if (k) say(`consequence ${k}`, c.lines[k], true);
+      }
+      // an action that did not take: its line describes the city as the failure left it
+      if (e.type === 'action_failed') {
+        const k = c.actions.find((a) => a.id === e.actionId)?.failKey;
+        if (k) say(`failed ${k}`, c.lines[k], true);
       }
       if (e.type === 'won') say('outcome_won', c.lines.outcome_won);
       if (e.type === 'lost') say('outcome_lost', c.lines.outcome_lost);
@@ -273,6 +346,25 @@ describe.each(Object.keys(SCRIPTS))('every line in %s is true when it can be sho
       // and the first state, before any deploy
       expect(runs[0]!.shown.filter((s) => s.tick < 68).map((s) => s.text)).toContain(shipped.answerBefore);
       expect(between).toContain(devlead.questions.find((q) => q.id === 'orders')!.answer);
+    } else if (caseId === 'wide-removal') {
+      const said = (label: string) => runs.find((r) => r.label === label)!.shown;
+      expect(outcome('left alone: healthy, then the outage until the city is lost')).toBe('outcome_lost');
+      expect(outcome('servers put back, and nothing more')).toBe('outcome_lost');
+      for (const won of ['the clean order, promptly', 'the clean order, with placement left for a while once the index is back',
+        'placement first: it does not take, then the clean order', 'placement during the index restart: it does not take',
+        'the index before the servers are back: it falls over, then the clean order', 'the fast restart', 'the clean order, late']) {
+        expect(outcome(won), won).toBe('outcome_won');
+      }
+      // each state is reached: before the command, the outage, reads back and writes not, both failures, and the escalations
+      const left = said('left alone: healthy, then the outage until the city is lost');
+      expect(left.filter((s) => s.tick < 80).map((s) => s.text)).toContain('Nothing yet. Billing has been slow today, so I am working through its playbook.');
+      expect(left.map((s) => s.source)).toEqual(expect.arrayContaining(['impact_rising', 'impact_critical', 'message boss_green', 'message boss_still_down']));
+      expect(said('the clean order, with placement left for a while once the index is back').map((s) => s.source)).toContain('clue reads_back');
+      expect(said('placement during the index restart: it does not take').map((s) => s.source)).toContain('failed placement_failed');
+      expect(said('the index before the servers are back: it falls over, then the clean order').map((s) => s.source)).toContain('failed index_fell');
+      expect(said('the command run again after the servers are back, then the index restarted').map((s) => s.source)).toContain('failed index_fell');
+      expect(said('the fast restart, then a full restart as well before placement').map((s) => s.text)).toContain('Today, by us. Before that, not for years.');
+      expect(said('the clean order, late').map((s) => s.source)).toContain('impact_critical');
     } else {
       expect(outcome('left alone')).toBe('outcome_lost');
       expect(outcome('rollback as early as allowed')).toBe('outcome_won');
