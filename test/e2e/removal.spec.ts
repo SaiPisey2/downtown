@@ -57,7 +57,6 @@ async function jumpTo(page: Page, tick: number): Promise<void> {
   }, tick);
 }
 
-const setRunning = (page: Page, on: boolean) => page.evaluate((run) => window.__downtown!.state().setPaused(!run, 'user'), on);
 const status = (page: Page) => page.evaluate(() => window.__downtown!.state().snap!.status);
 const tick = (page: Page) => page.evaluate(() => window.__downtown!.state().snap!.tick);
 
@@ -153,9 +152,11 @@ test('the second case played to a win through the interface', async ({ page }) =
   await page.getByRole('button', { name: 'Index', exact: true }).click();
   const index = page.getByRole('complementary', { name: /index building/i });
   await expect(index.getByRole('img', { name: /errors/i })).toBeVisible();
-  await setRunning(page, true);
-  await expect(clueToast.filter({ hasText: /turns away most lookups/i })).toBeVisible({ timeout: 10_000 });
-  await setRunning(page, false);
+  // the graphs count as looked at after a moment on screen; time in the city moves only by the hook, a tick at a time
+  await expect.poll(async () => {
+    await jumpTo(page, (await tick(page)) + 1);
+    return clueToast.filter({ hasText: /turns away most lookups/i }).count();
+  }).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
   await expect(index).toHaveCount(0);
 
@@ -196,7 +197,7 @@ test('the second case played to a win through the interface', async ({ page }) =
   expect(total).toBeGreaterThan(70);
   const source = page.getByRole('link', { name: /Amazon Web Services/ });
   await expect(source).toHaveAttribute('href', 'https://aws.amazon.com/message/41926/');
-  await expect(source).toHaveText('Amazon Web Services’s write-up of the outage on 28 February 2017');
+  await expect(source).toHaveText('Amazon Web Services’ write-up of the outage on 28 February 2017');
   await expect(page.getByText(/every number in this case are made\s+up/)).toBeVisible();
   const timeline = page.getByRole('list').filter({ hasText: 'The city recovered' });
   await expect(timeline.getByRole('listitem').first()).toContainText("Command: Owen ran the billing playbook's removal command");

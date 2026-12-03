@@ -5,6 +5,7 @@ import { Board } from '../../scene/Board';
 import { GearIcon } from '../panels/Hud';
 import { Settings } from '../panels/Settings';
 import '../theme.css';
+import { titleLengthLine } from './briefingText';
 import { clearHash, useScreenHeading } from './heading';
 
 /** Room the title text takes on the left; the city is centred in the rest. */
@@ -51,8 +52,8 @@ export function Title() {
         <p className="title-line">The city is your production system.</p>
         <p className="title-text">
           Every building is a service and every car is a request. Something is about to go wrong. Look inside the
-          buildings, ask your team what they see, fix it, and keep your boss told as you go. Most cases take two to
-          seven minutes. No signup, and each case is based on a real outage.
+          buildings, ask your team what they see, fix it, and keep your boss told as you go. {titleLengthLine()} No
+          signup, and each case is based on a real outage.
         </p>
         {notice && (
           <div className="notice" role="alert">

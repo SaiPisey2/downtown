@@ -10,6 +10,7 @@ import { clock, span } from '../../cases/time';
 import { HealthIcon } from '../panels/HealthIcon';
 import { ResultCard, SCORE_PARTS, deductions, partLevel, signed, timeLine } from '../panels/ResultCard';
 import '../theme.css';
+import { writeUpBy } from './briefingText';
 import { clearHash, useScreenHeading } from './heading';
 
 const KIND_WORD: Record<TimelineEntry['kind'], string> = {
@@ -202,7 +203,7 @@ export function Debrief() {
             <p className="source">
               Source:{' '}
               <a href={c.source.url} target="_blank" rel="noopener noreferrer">
-                {c.source.publisher}’s write-up of the outage on {longDate(c.source.date)}
+                {writeUpBy(c.source.publisher)} of the outage on {longDate(c.source.date)}
               </a>
             </p>
           )}
